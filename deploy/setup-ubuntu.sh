@@ -4,6 +4,10 @@
 # Safe to run again. It never signs in to Claude and never asks for keys: you do that after (docs/HOSTING.md).
 # Settings (optional): APP_USER=chacha  APP_DIR=/home/chacha/agent-orchestra  BRANCH=feat/chacha-pa
 #                      REPO=https://github.com/ravinfredico/agent-orchestra.git  SWAP_GB=2
+#   TUNNEL=cloudflared (default) or none: none skips cloudflared, for a server that already runs a web
+#          server such as Caddy (docs/HOSTING.md, "Caddy instead of Cloudflare").
+#   APP_HOST=127.0.0.1 (default). Behind Caddy in Docker use the docker0 address, e.g. APP_HOST=172.17.0.1:
+#          the app then listens only there, and ufw lets only Docker networks (172.16.0.0/12) reach port 8000.
 set -euo pipefail
 
 APP_USER="${APP_USER:-chacha}"
@@ -11,6 +15,8 @@ APP_DIR="${APP_DIR:-/home/$APP_USER/agent-orchestra}"
 BRANCH="${BRANCH:-feat/chacha-pa}"
 REPO="${REPO:-https://github.com/ravinfredico/agent-orchestra.git}"
 SWAP_GB="${SWAP_GB:-2}"
+TUNNEL="${TUNNEL:-cloudflared}"
+APP_HOST="${APP_HOST:-127.0.0.1}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 say() { printf '\n== %s\n' "$*"; }
@@ -25,7 +31,7 @@ fi
 say "System packages: Python, git, ffmpeg (video renders), a caption font, firewall"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q git curl ca-certificates python3-venv python3-pip ffmpeg fonts-dejavu-core ufw
+apt-get install -y -q git curl ca-certificates python3-venv python3-pip python-is-python3 ffmpeg fonts-dejavu-core ufw
 
 say "Node.js 22 (builds the web app; Claude Code tools like the browser use npx)"
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
@@ -61,14 +67,27 @@ fi
 chmod 600 "$ENV"
 grep -q '^ANTHROPIC_API_KEY=.' "$ENV" && echo "Note: ANTHROPIC_API_KEY is set in .env, so runs bill the API, not your plan."
 
-say "systemd service 'chacha-pa' (listens on 127.0.0.1:8000 only)"
-sed -e "s|__USER__|$APP_USER|g" -e "s|__DIR__|$APP_DIR|g" "$HERE/chacha-pa.service" > /etc/systemd/system/chacha-pa.service
+say "systemd service 'chacha-pa' (listens on $APP_HOST:8000 only)"
+sed -e "s|__USER__|$APP_USER|g" -e "s|__DIR__|$APP_DIR|g" -e "s|__HOST__|$APP_HOST|g" \
+  "$HERE/chacha-pa.service" > /etc/systemd/system/chacha-pa.service
 systemctl daemon-reload
 systemctl enable chacha-pa >/dev/null
 
-say "Firewall: SSH only. The tunnel connects out, so no web port is opened"
+say "Firewall: SSH, plus 80/443 if a web server already uses them (never closes them)"
 ufw allow OpenSSH >/dev/null
+if ss -Hltn '( sport = :80 or sport = :443 )' | grep -q . || ufw status | grep -qE '^(80|443)/'; then
+  ufw allow 80/tcp >/dev/null; ufw allow 443/tcp >/dev/null; ufw allow 443/udp >/dev/null
+  echo "A web server is on 80/443 here: kept them open."
+fi
+if [ "$APP_HOST" != 127.0.0.1 ]; then
+  ufw allow from 172.16.0.0/12 to any port 8000 proto tcp comment 'chacha-pa from Docker only' >/dev/null
+  echo "Port 8000: Docker networks only (172.16.0.0/12). Keep it closed in your cloud firewall."
+fi
 ufw --force enable >/dev/null
+
+if [ "$TUNNEL" = none ]; then
+  say "cloudflared: skipped (TUNNEL=none)"
+else
 
 say "cloudflared (Cloudflare Tunnel)"
 if ! command -v cloudflared >/dev/null; then
@@ -78,12 +97,14 @@ if ! command -v cloudflared >/dev/null; then
     > /etc/apt/sources.list.d/cloudflared.list
   apt-get update -q && apt-get install -y -q cloudflared
 fi
+fi
 
 cat <<EOF
 
 Done. Next (docs/HOSTING.md, steps 4 to 6):
   1. Sign in to Claude:     sudo -iu $APP_USER claude      (then /login, open the link, paste the code; /exit)
   2. Start the app:         sudo systemctl start chacha-pa && systemctl status chacha-pa --no-pager
-  3. Check it locally:      curl -s http://127.0.0.1:8000/api/status -H "Authorization: Bearer \$(sudo grep ^APP_TOKEN= $ENV | cut -d= -f2)"
-  4. Set up the tunnel and Cloudflare Access (docs/HOSTING.md, step 6).
+  3. Check it locally:      curl -s http://$APP_HOST:8000/api/status -H "Authorization: Bearer \$(sudo grep ^APP_TOKEN= $ENV | cut -d= -f2)"
+  4. Set up the tunnel and Cloudflare Access (docs/HOSTING.md, step 6),
+     or Caddy with a password (docs/HOSTING.md, "Caddy instead of Cloudflare").
 EOF
