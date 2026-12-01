@@ -4,6 +4,7 @@ import { api, type FileInfo } from '../api'
 import { Character } from '../components/Character'
 import { Back } from '../components/Icons'
 import { Markdown } from '../components/Markdown'
+import { isMedia, isVideo } from '../state/reducer'
 import { agentAccessory, agentColor, CHECKER_COLOR } from '../state/reducer'
 
 export function Files() {
@@ -29,6 +30,7 @@ export function Files() {
   useEffect(() => {
     if (!current) return
     setContent(null)
+    if (isMedia(current)) { setContent(''); return }
     api.file(runId, current).then((t) => setContent(typeof t === 'string' ? t : JSON.stringify(t, null, 2))).catch((e) => setContent(`Can't show this file: ${e.message}`))
   }, [runId, current])
   useEffect(() => { document.title = `${current || 'Files'} · ChaCha PA` }, [current])
@@ -83,7 +85,11 @@ export function Files() {
             </div>
           )}
           {content === null && current && <p className="muted">Loading…</p>}
-          {content !== null && (current.endsWith('.md') ? <Markdown source={content} /> : <pre className="code"><code>{content}</code></pre>)}
+          {content !== null && (isMedia(current)
+            ? (isVideo(current)
+              ? <video className="file-media" src={api.fileUrl(runId, current)} controls playsInline aria-label={current} />
+              : <img className="file-media" src={api.fileUrl(runId, current)} alt={current} />)
+            : current.endsWith('.md') ? <Markdown source={content} /> : <pre className="code"><code>{content}</code></pre>)}
           {!current && files.length === 0 && <div className="empty"><span>Files appear here as agents write them.</span></div>}
         </article>
       </div>

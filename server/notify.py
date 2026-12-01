@@ -38,6 +38,9 @@ def message_for(event: dict, title: str) -> dict | None:
         head = KIND_TITLE.get(event.get("kind"), "Run crashed")
         return {"title": f"{head}: {run}", "message": _short(event.get("hint") or event.get("error")) or "Open the run for details.",
                 "priority": PRIORITY["high"], "tags": ["warning"]}
+    if t == "approval_requested" and event.get("tool") == "ask_user":
+        return {"title": f"Your OK is needed: {run}", "message": _short(event.get("question")) or "Open the run to answer.",
+                "priority": PRIORITY["high"], "tags": ["raised_hand"]}
     if t == "approval_requested":
         tool = str(event.get("tool", "")).split("__")[-1].replace("_", " ") or "use a tool"
         return {"title": f"Approval needed: {run}", "message": f"{event.get('agent', 'An agent')} wants to {tool}. Open to approve or deny.",

@@ -20,9 +20,11 @@ from .runner import run_agent as default_runner
 from .state import AgentSpec, RunState, Task
 
 SERVER_NAME = "orchestra"
-TOOL_NAMES = ["read_playbook", "create_agent", "assign_task", "assign_tasks", "view_board", "finish"]
+TOOL_NAMES = ["read_playbook", "create_agent", "assign_task", "assign_tasks", "view_board", "ask_user", "finish"]
 MCP_TOOL_NAMES = [f"mcp__{SERVER_NAME}__{n}" for n in TOOL_NAMES]
 
+ASK_TIMEOUT = 115 * 60   # seconds an ask_user stop waits, inside the 2 h tool time limit
+MEDIA_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".mov"}
 MAX_OUTPUT_BACK = 3000  # chars of worker output returned to the orchestrator
 SCAN_SKIP = {".git", ".agents", "node_modules", "__pycache__", ".venv"}
 
@@ -524,6 +526,34 @@ class OrchestraTools:
 
     # ---- steering -------------------------------------------------------------
 
+    async def ask_user(self, args: dict) -> dict:
+        """A stop for the user's OK (an idea, a design). Waits; the user's mid-run messages come back with it."""
+        s = self.s
+        question = " ".join(str(args.get("question", "")).split())[:1000]
+        if not question:
+            return _err("question is required")
+        recommend = " ".join(str(args.get("recommendation", "")).split())[:400]
+        files = []
+        for f in args.get("files") or []:
+            f = str(f).strip().lstrip("/")
+            if f and ".." not in Path(f).parts and (s.workspace / f).is_file() and f not in files:
+                files.append(f)
+        if s.approvals is None or not s.approvals.interactive:
+            return _ok("Nobody is watching this run, so there is no one to ask. "
+                       + (f"Go ahead with your recommendation: {recommend}" if recommend else "Use your best judgement."))
+        decision = await s.approvals.ask(agent="orchestrator", task_id="", tool="ask_user", catalog_id="you",
+                                         tool_input={"question": question, "recommendation": recommend},
+                                         timeout=ASK_TIMEOUT, question=question, files=files[:9],
+                                         recommendation=recommend)
+        msgs = s.take_messages()
+        said = {"approved": "The user said GO.", "denied": "The user said NOT YET: don't go ahead with it.",
+                "expired": "No answer in time. Go ahead with your recommendation."}.get(decision, "No answer.")
+        if msgs:
+            said += " " + prompts.user_messages(msgs) + " Follow what they wrote."
+        elif decision == "denied":
+            said += " They gave no reason: offer different options and ask again."
+        return _ok(said)
+
     def _with_messages(self, handler):
         """Wrap a tool handler so your mid-run messages ride along with its result."""
         async def wrapped(args: dict) -> dict:
@@ -609,6 +639,23 @@ class OrchestraTools:
             {"type": "object", "properties": {}},
         )(self._with_messages(self.view_board))
 
+        ask = tool(
+            "ask_user",
+            "Stop and ask the user for an OK before spending more: e.g. pick a story idea, or approve character designs. "
+            "Show your options as files (images or a short .md). Waits for the answer; their messages come back with it. "
+            "Use it only at the stops the playbook or the user asks for.",
+            {
+                "type": "object",
+                "properties": {
+                    "question": {"type": "string", "description": "One short question, e.g. Pick a story. I recommend #1."},
+                    "files": {"type": "array", "items": {"type": "string"},
+                              "description": "Workspace paths to show with the question: images or a short .md (up to 9)"},
+                    "recommendation": {"type": "string", "description": "What you'd do if nobody answers"},
+                },
+                "required": ["question"],
+            },
+        )(self.ask_user)
+
         fin = tool(
             "finish",
             "Submit the final result. Refused unless every task is done (or budget is exhausted and give_up=true).",
@@ -622,7 +669,7 @@ class OrchestraTools:
             },
         )(self.finish)
 
-        return create_sdk_mcp_server(name=SERVER_NAME, tools=[read, create, assign, assign_many, board, fin])
+        return create_sdk_mcp_server(name=SERVER_NAME, tools=[read, create, assign, assign_many, board, ask, fin])
 
 
 def _parse_verdict(text: str) -> dict:

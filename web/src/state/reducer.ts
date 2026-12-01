@@ -21,6 +21,10 @@ export function emptyRun(id = ''): RunView {
   }
 }
 
+const MEDIA = /\.(png|jpe?g|webp|gif|mp4|webm|mov)$/i
+export const isMedia = (p: string) => MEDIA.test(p)
+export const isVideo = (p: string) => /\.(mp4|webm|mov)$/i.test(p)
+
 /** True when an orchestrator message repeats the final result. Mirrors server/teams.py same_answer. */
 export function sameAnswer(said = '', result = ''): boolean {
   const norm = (s: string) => s.split(/\s+/).filter(Boolean).join(' ').toLowerCase()
@@ -108,6 +112,12 @@ export function reduce(prev: RunView, e: RunEvent): RunView {
     case 'file_written': {
       const f = r.files[e.path]
       r.files[e.path] = { path: e.path, agent: e.agent ?? '', versions: f ? f.versions + 1 : 1, t: e.t }
+      if (isMedia(e.path)) {
+        const last = r.thread[r.thread.length - 1]
+        if (last && last.kind === 'media' && last.agent === (e.agent ?? '')) {
+          if (!last.paths.includes(e.path)) r.thread = [...r.thread.slice(0, -1), { ...last, paths: [...last.paths, e.path] }]
+        } else r.thread.push({ kind: 'media', seq: e.seq, agent: e.agent ?? '', paths: [e.path] })
+      }
       break
     }
     case 'checker_started': {
@@ -170,9 +180,10 @@ export function reduce(prev: RunView, e: RunEvent): RunView {
       r.approvals[e.approval_id] = {
         approvalId: e.approval_id, taskId: e.task_id ?? '', agent: e.agent ?? '', tool: e.tool ?? '',
         catalogId: e.catalog_id ?? '', preview: e.preview ?? '', decision: 'pending',
+        question: e.question, files: e.files ?? [], recommendation: e.recommendation,
       }
       r.thread.push({ kind: 'approval', seq: e.seq, approvalId: e.approval_id })
-      announce(r, e, `${e.agent} needs your approval to ${toolVerb(e.tool)}`, true)
+      announce(r, e, e.tool === 'ask_user' ? `The orchestrator asks you: ${e.question ?? ''}` : `${e.agent} needs your approval to ${toolVerb(e.tool)}`, true)
       break
     case 'approval_resolved': {
       const ap = r.approvals[e.approval_id]

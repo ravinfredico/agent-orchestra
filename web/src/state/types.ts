@@ -75,6 +75,9 @@ export interface Approval {
   tool: string
   catalogId: string
   preview: string
+  question?: string        // ask_user stops (M12)
+  files?: string[]
+  recommendation?: string
   decision: 'pending' | 'approved' | 'denied' | 'expired'
 }
 
@@ -93,6 +96,7 @@ export type ThreadItem =
   | { kind: 'joined'; seq: number; names: string[] }
   | { kind: 'task'; seq: number; taskId: string }
   | { kind: 'approval'; seq: number; approvalId: string }
+  | { kind: 'media'; seq: number; agent: string; paths: string[] }   // images or videos a worker wrote (M12)
 
 export interface RunView {
   id: string

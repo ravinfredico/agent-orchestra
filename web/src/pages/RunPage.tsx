@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Character } from '../components/Character'
 import { Book, Team } from '../components/Icons'
-import { Announcer, ApprovalCard, ConfirmDialog, OutcomeCard, Rail, RunBar } from '../components/RunParts'
+import { Announcer, ApprovalCard, ConfirmDialog, OutcomeCard, Rail, RunBar, MediaStrip } from '../components/RunParts'
 import { MenuButton } from '../components/Shell'
 import { TaskCard } from '../components/TaskCard'
 import { STATUS_DOT, STATUS_LABEL } from '../format'
@@ -53,6 +53,8 @@ export function Item({ item, run, last }: { item: ThreadItem; run: RunView; last
       const ap = run.approvals[item.approvalId]
       return ap ? <div className="indent"><ApprovalCard ap={ap} run={run} /></div> : null
     }
+    case 'media':
+      return <div className="indent"><MediaStrip runId={run.id} agent={item.agent} paths={item.paths} /></div>
   }
 }
 

@@ -31,6 +31,10 @@ TEXT_TYPES = {".md": "text/markdown", ".py": "text/x-python", ".ts": "text/plain
               ".html": "text/plain", ".css": "text/plain", ".sh": "text/plain"}
 
 
+MEDIA_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
+               ".gif": "image/gif", ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime"}
+
+
 def make_studio_runner(mgr: RunManager, root: Path) -> "studio_api.StudioRunner":
     """The M11 studio: real Claude calls through the engine's runner, or scripted ones in demo mode."""
     from studio.pipeline import fake_ask, fake_speak
@@ -225,9 +229,11 @@ def create_app(manager: RunManager | None = None, runs_dir: Path = Path("runs"),
         p = safe_path(run_id, path)
         if not p.is_file():
             raise HTTPException(404, "File not found")
+        ctype = TEXT_TYPES.get(p.suffix.lower()) or mimetypes.guess_type(p.name)[0] or "text/plain"
+        if p.suffix.lower() in MEDIA_TYPES:   # images and videos stream at any size (M12)
+            return FileResponse(p, media_type=MEDIA_TYPES[p.suffix.lower()])
         if p.stat().st_size > MAX_FILE:
             raise HTTPException(413, "File is larger than 2 MB")
-        ctype = TEXT_TYPES.get(p.suffix.lower()) or mimetypes.guess_type(p.name)[0] or "text/plain"
         try:
             return PlainTextResponse(p.read_text(), media_type=ctype)
         except UnicodeDecodeError:

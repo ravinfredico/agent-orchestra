@@ -4,12 +4,41 @@ import { api } from '../api'
 import { clock, money } from '../format'
 import { useElapsed } from '../state/hooks'
 import {
-  agentAccessory, agentColor, agentMood, agentStatusText, CHECKER_COLOR, isLive, needsApproval, ORCHESTRATOR_COLOR,
-  orchestratorMood, toolVerb,
+  agentAccessory, agentColor, agentMood, agentStatusText, CHECKER_COLOR, isLive, isMedia, isVideo, needsApproval,
+  ORCHESTRATOR_COLOR, orchestratorMood, toolVerb,
 } from '../state/reducer'
 import type { Approval, RunView } from '../state/types'
 import { Character } from './Character'
 import { ArrowUp, FileIc, StopSq } from './Icons'
+
+// ---- media in the thread (DESIGN.md T6, canvas M12) -----------------------------------------
+
+const SHOW = 6
+
+/** Thumbnails of images and videos a worker wrote; tap one to open it in the file viewer. */
+export function MediaStrip({ runId, agent, paths, label }: { runId: string; agent?: string; paths: string[]; label?: string }) {
+  const shown = paths.slice(0, SHOW)
+  const vids = paths.filter(isVideo).length
+  const what = vids === paths.length ? (vids === 1 ? 'a video' : `${vids} videos`) : `${paths.length} ${paths.length === 1 ? 'image' : 'images'}`
+  const dir = paths[0]?.includes('/') ? paths[0].split('/').slice(0, -1).join('/') + '/' : ''
+  return (
+    <div className="media-strip enter">
+      {label !== '' && <span className="media-head">{label ?? <><b>{agent}</b> <span className="muted">made {what}{dir ? ` · ${dir}` : ''}</span></>}</span>}
+      <ul className="media-grid" aria-label={label || `Files ${agent ?? ''} made`}>
+        {shown.map((p) => (
+          <li key={p}>
+            <Link to={`/runs/${runId}/files/${p}`} className="media-thumb" aria-label={`Open ${p}`}>
+              {isVideo(p)
+                ? <video src={api.fileUrl(runId, p)} preload="metadata" muted playsInline aria-hidden tabIndex={-1} />
+                : isMedia(p) ? <img src={api.fileUrl(runId, p)} alt="" loading="lazy" /> : <span className="media-doc">{p.split('/').pop()}</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {paths.length > SHOW && <span className="muted media-more">+{paths.length - SHOW} more in Files</span>}
+    </div>
+  )
+}
 
 // ---- approval card (DESIGN.md 3.5) ---------------------------------------------------------
 
@@ -19,6 +48,7 @@ export function ApprovalCard({ ap, run }: { ap: Approval; run: RunView }) {
   const a = run.agents[ap.agent]
   const idx = a?.colorIndex ?? 0
   const verb = toolVerb(ap.tool)
+  if (ap.tool === 'ask_user') return <AskCard ap={ap} run={run} />
   if (ap.decision !== 'pending') {
     const word = ap.decision === 'approved' ? 'Approved' : ap.decision === 'denied' ? 'Denied' : 'Not answered'
     return (
@@ -44,6 +74,42 @@ export function ApprovalCard({ ap, run }: { ap: Approval; run: RunView }) {
         <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => decide(true)}>Approve</button>
         <button className="btn btn-sm" disabled={busy} onClick={() => decide(false)}>Deny</button>
       </div>
+      {err && <span className="form-error">{err}</span>}
+    </div>
+  )
+}
+
+/** The orchestrator's stop for your OK (ask_user, canvas M12): question, pictures, Go / Not yet. */
+function AskCard({ ap, run }: { ap: Approval; run: RunView }) {
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  if (ap.decision !== 'pending') {
+    const word = ap.decision === 'approved' ? 'You said go' : ap.decision === 'denied' ? 'You said not yet' : 'No answer in time, went with the recommendation'
+    return (
+      <div className="approval resolved enter">
+        <Character color={ORCHESTRATOR_COLOR} accessory="bow" mood="neutral" size={22} animate={false} />
+        <span>{word} · {ap.question}</span>
+      </div>
+    )
+  }
+  const decide = async (yes: boolean) => {
+    setBusy(true)
+    setErr('')
+    try { await api.approve(run.id, ap.approvalId, yes) } catch (e) { setErr((e as Error).message); setBusy(false) }
+  }
+  return (
+    <div className="approval ask-card enter" role="group" aria-label={`The orchestrator asks you: ${ap.question}`}>
+      <div className="approval-head">
+        <Character color={ORCHESTRATOR_COLOR} accessory="bow" mood="waiting" size={32} label="orchestrator" />
+        <span><b>orchestrator</b> asks you</span>
+      </div>
+      <p className="ask-q">{ap.question}</p>
+      {ap.files && ap.files.length > 0 && <MediaStrip runId={run.id} paths={ap.files} label="" />}
+      <div className="acts">
+        <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => decide(true)}>Go</button>
+        <button className="btn btn-sm" disabled={busy} onClick={() => decide(false)}>Not yet</button>
+      </div>
+      <span className="muted ask-hint">Want something else? Type it in the message box below. It goes with your answer.</span>
       {err && <span className="form-error">{err}</span>}
     </div>
   )
