@@ -86,3 +86,34 @@ def test_watchdog_stops_a_silent_worker_and_retries(tmp_path):
 def test_stall_minutes_round_trips_through_options():
     assert Config.from_options({"stall_minutes": 5}).budget.stall_minutes == 5
     assert Config().to_options()["stall_minutes"] == 20
+
+
+def test_open_ask_user_keeps_the_run_waiting_and_passes_the_answer_back(tmp_path):
+    """A live run asked, ran sound in parallel, and its turn ended before the user answered."""
+    s = create_run("t", Config(), tmp_path)
+    prompts_seen = []
+
+    class Client(FakeClient):
+        async def query(self, prompt):
+            prompts_seen.append(prompt)
+            await super().query(prompt)
+
+    async def script(tools):
+        await tools.create_agent(AGENT)
+        await tools.assign_task({"agent": "a", "task_id": "t1", "title": "W", "task": "[w]", "done_when": "x"})
+        asyncio.get_running_loop().create_task(tools.ask_user({"question": "Do these characters work?"}))
+        await asyncio.sleep(0.01)
+        refused = await tools.finish({"result": "done"})
+        assert refused.get("is_error") and "answer" in refused["content"][0]["text"]
+        yield "waiting for the user"
+
+    def answer(event):
+        if event["type"] == "approval_requested":
+            asyncio.get_running_loop().call_later(0.2, s.approvals.resolve, event["approval_id"], True)
+
+    s.add_listener(answer)
+    factory = lambda options: Client(options, script, {"state": s})
+    asyncio.run(asyncio.wait_for(execute_run(s, runner=FakeRunner({}), client_factory=factory,
+                                             interactive=True), 10))
+    second = prompts_seen[1]
+    assert "The user answered" in second and "GO" in second and "Do these characters work?" in second

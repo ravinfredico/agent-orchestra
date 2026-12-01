@@ -161,4 +161,6 @@ These files are meant to get better over time.
 - edge-tts reads certifi at import; behind the cloud proxy set `SSL_CERT_FILE=/root/.ccr/ca-bundle.crt`.
 - A `<video controls>` needs `:focus-within` for its focus ring (focus lands in its shadow controls).
 - Answer a run's approval or ask-you stop only with the user's explicit OK for that stop.
+- An open `ask_user` counts as busy: the orchestrator's turn can end before the user answers, so the outer loop waits and passes the answer back, and `finish` refuses meanwhile.
+- Plan limit: stop the run (`run_failed` kind `limit`), never retry or nudge; `orchestra/limits.py` spots the CLI notice.
 - Run `npm run a11y` after UI changes. Wait for enter animations before axe, or it measures half-faded colors.

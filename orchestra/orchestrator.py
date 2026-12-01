@@ -133,6 +133,8 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
                     raise limits.PlanLimitHit(state.limit_hit)
 
                 # ---- the "keep looping until it's really done" check ----
+                if not tools.asking:   # any answer so far reached its tool call inside the turn: drop the copies
+                    tools.take_answers()
                 if state.final_result is not None:
                     break
                 if problem := state.budget_problem():
@@ -147,12 +149,15 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
                     continue
                 # A worker can still be busy after the orchestrator's turn ends (a tool call that ran past
                 # the CLI's time limit keeps going in the background). Wait for it; that's no reason to nudge.
-                if waits < MAX_WAITS and busy_tasks(state):
+                # An open ask_user is busy too: the turn can end before the user answers.
+                if waits < MAX_WAITS and (busy_tasks(state) or tools.asking):
                     waits += 1
                     ended = await wait_until_idle(state)
-                    prompt = ("These tasks were still running when you stopped and have now ended: "
-                              + ", ".join(f"{t.task_id} ({t.status})" for t in ended)
-                              + ". Check view_board and continue until finish is accepted."
+                    answers = tools.take_answers()
+                    prompt = ((("These tasks were still running when you stopped and have now ended: "
+                                + ", ".join(f"{t.task_id} ({t.status})" for t in ended) + ". ") if ended else "")
+                              + ("".join(f"The user answered: {a} " for a in answers))
+                              + "Check view_board and continue until finish is accepted."
                               + (prompts.user_messages(state.take_messages()) if state.inbox else ""))
                     continue
                 pending = [f"{t.task_id} ({t.status})" for t in state.unfinished()]
@@ -203,7 +208,8 @@ def busy_tasks(state: RunState) -> list:
 async def wait_until_idle(state: RunState, every: float = 1.0) -> list:
     """Wait until no task is running or being checked; return the tasks that were busy."""
     watched = busy_tasks(state)
-    while busy_tasks(state) and not state.budget_problem():
+    asking = lambda: bool(state.tools and getattr(state.tools, "asking", False))
+    while (busy_tasks(state) or asking()) and not state.budget_problem():
         await asyncio.sleep(every)
     return watched
 

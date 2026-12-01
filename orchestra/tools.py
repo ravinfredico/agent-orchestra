@@ -105,6 +105,7 @@ class OrchestraTools:
         self.playbooks = playbooks if playbooks is not None else load_playbooks()
         self._asking = False   # one ask_user stop at a time
         self._asks = 0         # stops so far this run
+        self.answers: list[str] = []   # ask_user answers, kept for the outer loop in case the turn ended first
         self._owned: dict[str, str] = {}   # file path -> running task that owns it
 
     # ---- read_playbook ------------------------------------------------------
@@ -527,6 +528,9 @@ class OrchestraTools:
             return _err("result is required")
         if not s.board:
             return _err("No tasks have been run yet. Plan, create agents, and assign tasks first.")
+        if self._asking and not give_up:
+            return _err("Refused: you asked the user something and their answer hasn't come yet. "
+                        "End your turn; the answer comes back to you, then continue.")
         pending = s.unfinished()
         if pending and not give_up:
             ids = [f"{t.task_id} ({t.status})" for t in pending]
@@ -622,7 +626,16 @@ class OrchestraTools:
             said += " " + prompts.user_messages(msgs) + " Follow what they wrote."
         elif decision == "denied":
             said += " They gave no reason: offer different options and ask again."
+        self.answers.append(f'You asked "{question}". {said}')
         return _ok(said)
+
+    def take_answers(self) -> list[str]:
+        out, self.answers = self.answers, []
+        return out
+
+    @property
+    def asking(self) -> bool:
+        return self._asking
 
     def _with_messages(self, handler):
         """Wrap a tool handler so your mid-run messages ride along with its result."""
@@ -713,7 +726,7 @@ class OrchestraTools:
             "ask_user",
             "Stop for a decision only the user can make, at the stops the playbook or the user named (e.g. pick a "
             "story idea, approve character designs). Show the options as files (images or a short .md). Waits for "
-            "the answer; their messages come back with it. Never use it to report progress, to say a worker is "
+            "the answer; their messages come back with it. Call it on its own, not next to assign_task, and start no new work until it answers. Never use it to report progress, to say a worker is "
             "still running, or to ask whether to continue or keep waiting: just keep working.",
             {
                 "type": "object",

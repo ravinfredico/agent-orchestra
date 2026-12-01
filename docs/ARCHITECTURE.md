@@ -237,7 +237,9 @@ Two exceptions:
   wait forever. The Bash tool caps one command at 10 minutes, so 20 is safe for renders.
 
 `ask_user` refuses questions that only report progress or ask whether to keep going or waiting, and
-allows at most 4 stops per run.
+allows at most 4 stops per run. An open `ask_user` counts as busy work: if the orchestrator's turn ends
+first, the outer loop waits for the answer and sends it back ("The user answered: ..."); `finish`
+refuses while a question is open.
 
 ## 9. Tool catalog
 The orchestrator can only give agents tools from the catalog. `tools.catalog.json`:
