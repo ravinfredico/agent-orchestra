@@ -138,22 +138,23 @@ Small leftover seen: the room shows the final answer twice (the orchestrator's l
 |---|---|
 | Make a 3D cartoon Short, agents design everything ("Dancing Plague of 1518") | Finished, $0.50, 32 min, 47 s video. The user's verdict: sound bad, characters weak, no hook, story dull, script too thin. That feedback became M12 (stages, stops, Kokoro, playbook). |
 | Same with the `cartoon-short` playbook and the user's own idea | Story stop worked (the user's idea replaced the 8 suggestions). Script and cast passed (saved in `docs/examples/doubling-money/`). Then the **Claude plan session limit** hit during the character stage; the run ended "gave up". $0.69. |
+| Resume doubling-money from the saved script (2026-12-01) | Designer (sonnet) built 3 character sheets and 5 sets in Remotion + three; checks and checker passed. The orchestrator asked about the characters **and** started sound in parallel; its turn ended before the answer, so the engine nudged 3 times and it finished without the render ($0.87). Fixed: an open `ask_user` counts as busy. User said GO; stage 5 ran as its own run. |
 
 ## Next session: start here
-1. **Engine: detect the plan limit.** When the orchestrator or a worker answers "You've hit your session limit · resets
-   <time>", stop the run as `run_failed` kind `limit` with the reset time (and offer Continue), instead of nudging
-   4 times and ending "gave up". Workers too: an attempt that hits the limit is not a real failure.
-2. **Tighten `ask_user`:** the orchestrator once asked "reply ok to continue waiting". Its description and the
-   prompt should say: only the stops the playbook names, never to report progress.
-3. **Resume the doubling-money video** from `docs/examples/doubling-money/` (script.md, cast.md): characters and
-   sets → stop → sound → render. Copy them into a fresh project folder (see "How the live runs were set up").
-4. **Stuck-worker watchdog:** flag or stop a worker silent for N minutes (a `pgrep -f` loop once hung a run).
-5. Run `npm run a11y` for the M12 UI and update DESIGN.md (T6 media, ask card) and ARCHITECTURE.md
+Done 2026-12-01 (second session): plan-limit stop (`orchestra/limits.py`, `run_failed` kind `limit` + `resets`,
+Continue button), `ask_user` tightened (no progress or keep-waiting questions, max 4 stops, call it alone), an open
+`ask_user` counts as busy (the engine waits for the answer and passes it back; `finish` refuses meanwhile), and a
+stuck-worker watchdog (`stall_minutes`, default 20). The doubling-money video resumed live: characters, sets and
+sound passed (the user approved the characters), then a stage-5 run for camera and render (see Live runs).
+
+1. Run `npm run a11y` for the M12 UI and update DESIGN.md (T6 media, ask card) and ARCHITECTURE.md
    (`approval_requested` gains `question`, `files`, `recommendation`; `ask_user` tool).
-6. Hosting on the VPS, then watch runs from the phone (a Cloudflare quick tunnel can't connect from cloud sessions).
+2. A real plan-limit hit hasn't been seen since the fix: check the run ends `run_failed` kind `limit` with the reset time.
+3. Hosting on the VPS, then watch runs from the phone (a Cloudflare quick tunnel can't connect from cloud sessions).
 
 ## How the live runs were set up (cloud session)
-- `pip install -r requirements.txt -r requirements-studio.txt`, `apt-get install -y bubblewrap socat` (sandbox),
+- `pip install -r requirements.txt -r requirements-studio.txt`, `apt-get install -y bubblewrap socat` (sandbox; the
+  Ubuntu mirrors failed through the proxy on 2026-12-01, so that run was unsandboxed with the user's OK),
   Kokoro files into `~/.cache/chacha/kokoro` (URLs in `studio/audio.py`).
 - A project folder under `REPOS_ROOT` with `ref/` (notes + frames) and `template/` (Remotion 4.0.547,
   @remotion/three, three 0.178, @react-three/fiber 9, React 19, `node_modules` installed, git-ignored). Render
