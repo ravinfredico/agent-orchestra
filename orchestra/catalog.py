@@ -10,10 +10,12 @@ Each entry has a risk level. `outward` tools (send, post, book) always go throug
 
 import copy
 import fnmatch
+import importlib.util
 import json
 import os
 import sys
 import re
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -213,6 +215,12 @@ def _entry_from_dict(d: dict) -> Entry:
         _substitute(e.server, missing)
         if missing:
             e.unavailable = "set " + ", ".join(sorted(missing)) + " in .env"
+    needs = d.get("needs") or {}
+    if not e.unavailable:   # programs and Python packages the entry's server needs on this machine
+        lacking = [b for b in needs.get("bin", []) if not shutil.which(b)]
+        lacking += [m for m in needs.get("python", []) if importlib.util.find_spec(m) is None]
+        if lacking:
+            e.unavailable = "install " + ", ".join(lacking) + (f" ({needs['hint']})" if needs.get("hint") else "")
     if e.kind == "plugin" and e.path and not Path(e.path).exists():
         e.unavailable = f"plugin folder {e.path} not found"
     return e

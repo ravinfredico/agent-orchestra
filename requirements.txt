@@ -5,3 +5,4 @@ sse-starlette>=2.1
 httpx>=0.27
 pytest>=8
 tzdata
+edge-tts>=7.0
