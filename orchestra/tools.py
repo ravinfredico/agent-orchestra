@@ -95,6 +95,7 @@ class OrchestraTools:
         self.runner = runner
         self.catalog = catalog or load_catalog()
         self.playbooks = playbooks if playbooks is not None else load_playbooks()
+        self._asking = False   # one ask_user stop at a time
         self._owned: dict[str, str] = {}   # file path -> running task that owns it
 
     # ---- read_playbook ------------------------------------------------------
@@ -538,13 +539,19 @@ class OrchestraTools:
             f = str(f).strip().lstrip("/")
             if f and ".." not in Path(f).parts and (s.workspace / f).is_file() and f not in files:
                 files.append(f)
+        if self._asking:
+            return _err("You are already waiting for the user's answer to another ask_user. Ask one thing at a time.")
         if s.approvals is None or not s.approvals.interactive:
             return _ok("Nobody is watching this run, so there is no one to ask. "
                        + (f"Go ahead with your recommendation: {recommend}" if recommend else "Use your best judgement."))
-        decision = await s.approvals.ask(agent="orchestrator", task_id="", tool="ask_user", catalog_id="you",
-                                         tool_input={"question": question, "recommendation": recommend},
-                                         timeout=ASK_TIMEOUT, question=question, files=files[:9],
-                                         recommendation=recommend)
+        self._asking = True
+        try:
+            decision = await s.approvals.ask(agent="orchestrator", task_id="", tool="ask_user", catalog_id="you",
+                                             tool_input={"question": question, "recommendation": recommend},
+                                             timeout=ASK_TIMEOUT, question=question, files=files[:9],
+                                             recommendation=recommend)
+        finally:
+            self._asking = False
         msgs = s.take_messages()
         said = {"approved": "The user said GO.", "denied": "The user said NOT YET: don't go ahead with it.",
                 "expired": "No answer in time. Go ahead with your recommendation."}.get(decision, "No answer.")

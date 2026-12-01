@@ -93,3 +93,20 @@ def test_ask_user_push_says_what_is_asked():
     from server.notify import message_for
     m = message_for({"type": "approval_requested", "tool": "ask_user", "question": "Do these characters work?"}, "Short")
     assert m["title"] == "Your OK is needed: Short" and m["message"] == "Do these characters work?"
+
+
+def test_only_one_ask_user_at_a_time(tmp_path):
+    """Live run 2026-12-01: the orchestrator opened the same story question twice in parallel."""
+    s, tools = setup(tmp_path)
+
+    async def go():
+        first = asyncio.create_task(tools.ask_user({"question": "Pick a story"}))
+        await asyncio.sleep(0.05)
+        second = await tools.ask_user({"question": "Pick a story (again)"})
+        ev = [e for e in read_events(s.run_dir) if e["type"] == "approval_requested"]
+        s.approvals.resolve(ev[-1]["approval_id"], True)
+        return second, await first, len(ev)
+
+    second, first, asked = asyncio.run(go())
+    assert second.get("is_error") and "already waiting" in text(second)
+    assert "said GO" in text(first) and asked == 1
