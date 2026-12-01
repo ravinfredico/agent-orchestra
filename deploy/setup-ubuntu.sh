@@ -50,7 +50,7 @@ else
 fi
 
 say "Python packages (virtualenv) and the web build"
-sudo -u "$APP_USER" bash -c "cd '$APP_DIR' && python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt"
+sudo -u "$APP_USER" bash -c "cd '$APP_DIR' && python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt -r requirements-studio.txt"
 sudo -u "$APP_USER" bash -c "cd '$APP_DIR/web' && npm ci --no-audit --no-fund && npm run build"
 
 say "Claude Code for '$APP_USER' (sign in yourself afterwards; this script never does)"

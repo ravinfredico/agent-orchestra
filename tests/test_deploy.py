@@ -45,3 +45,8 @@ def test_scripts_parse():
 def test_tunnel_points_at_the_local_app():
     cfg = (DEPLOY / "cloudflared-config.example.yml").read_text()
     assert "service: http://127.0.0.1:8000" in cfg and "http_status:404" in cfg
+
+
+def test_scripts_install_the_studio_extras():
+    for f in ("setup-ubuntu.sh", "update.sh"):
+        assert "-r requirements-studio.txt" in (DEPLOY / f).read_text()
