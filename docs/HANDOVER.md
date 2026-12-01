@@ -116,6 +116,7 @@ Small leftover seen: the room shows the final answer twice (the orchestrator's l
 |---|---|
 | Free voice + render (`video` tool) | Passed: real Edge voice, 6 s 1080x1920 mp4. |
 | Studio: learn a style from one example | Passed, $0.002 (haiku read 6 frames and wrote an accurate guide). |
+| Real team run: analyse a 6-min TikTok tutorial and plan how ChaCha would copy it | First try gave up after 100 s: `assign_task` ran past the CLI's tool time limit and the engine nudged out while the worker was busy. Fixed (`MCP_TOOL_TIMEOUT` 2 h, wait for busy workers) and passed on the rerun: 2 agents, the checker caught a wrong scene-cut count, $0.62, 5 min. Also found Shell ran unsandboxed (no bubblewrap/socat); the setup script now installs them. |
 | Studio: 1-video job, POV style, Indonesian topic | Passed, $0.015: Indonesian script, picked `id-ID-ArdiNeural`, 27 s mp4. Fixed: real mode had no runner (now falls back to `run_agent`). |
 
 ## What's missing (as of 2026-12-01)
