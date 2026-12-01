@@ -19,7 +19,7 @@ from claude_agent_sdk import (
     TextBlock,
 )
 
-from . import prompts
+from . import limits, prompts
 from .approvals import ApprovalBroker
 from .connectors import DISABLE_ENV
 from .connectors import discover as discover_connectors
@@ -57,7 +57,8 @@ def classify_error(message: str) -> tuple[str, str]:
     m = (message or "").lower()
     if any(k in m for k in ("not logged in", "login", "401", "invalid api key", "authentication", "unauthorized")):
         return "auth", "Your Claude login expired. Run `claude` in a terminal, then `/login`, and start the run again."
-    if any(k in m for k in ("usage limit", "rate limit", "429", "rate_limit", "limit reached")):
+    if limits.detect((message or "")[-limits.MAX_LEN:]) is not None or any(
+            k in m for k in ("usage limit", "rate limit", "429", "rate_limit", "limit reached", "session limit")):
         return "limit", "You've hit your plan's usage limit. Wait for it to reset, then continue the run."
     return "crash", "The run crashed. Check the technical details and try again."
 
@@ -112,6 +113,8 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
                     if isinstance(msg, AssistantMessage):
                         for block in msg.content:
                             if isinstance(block, TextBlock) and block.text.strip():
+                                if (resets := limits.detect(block.text)) is not None:
+                                    raise limits.PlanLimitHit(resets, block.text.strip())
                                 state.log("orchestrator_said", text=block.text.strip())
                     elif isinstance(msg, ResultMessage):
                         # cost on a long-lived session is a running total, so add only the change
@@ -119,8 +122,15 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
                         state.record_usage(msg.num_turns, max(total - orch_cost, 0.0), role="orchestrator",
                                            model=config.orchestrator_model)
                         orch_cost = max(orch_cost, total)
+                        said = "; ".join(msg.errors or []) or (msg.result or "")
+                        if msg.is_error and (resets := limits.detect(said)) is not None:
+                            raise limits.PlanLimitHit(resets, said)
                         if msg.is_error and msg.errors:
                             raise RuntimeError("; ".join(msg.errors))
+                    if state.limit_hit is not None:   # a worker hit it: stop now, don't wait for the orchestrator
+                        raise limits.PlanLimitHit(state.limit_hit)
+                if state.limit_hit is not None:
+                    raise limits.PlanLimitHit(state.limit_hit)
 
                 # ---- the "keep looping until it's really done" check ----
                 if state.final_result is not None:
@@ -164,10 +174,18 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
         state.log("run_stopped")
         _save(state)
         raise
+    except limits.PlanLimitHit as e:  # not a crash: Continue picks up after the reset
+        state.approvals.expire_all()
+        state.limit_hit = e.resets
+        state.error = {"error": str(e), "kind": "limit", "hint": limits.hint(e.resets), "resets": e.resets}
+        state.log("run_failed", **state.error)
     except Exception as e:  # CLI crash, auth problem, plan limit...
         state.approvals.expire_all()
         kind, hint = classify_error(str(e))
         state.error = {"error": f"{type(e).__name__}: {e}", "kind": kind, "hint": hint}
+        if kind == "limit":
+            state.error["resets"] = limits.detect(str(e)[-limits.MAX_LEN:]) or ""
+            state.error["hint"] = limits.hint(state.error["resets"])
         state.log("run_failed", **state.error)
     _save(state)
     return state

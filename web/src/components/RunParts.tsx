@@ -198,7 +198,9 @@ export function OutcomeCard({ run }: { run: RunView }) {
           </ol>
         ) : <span>{run.error?.hint}</span>}
         <div className="acts">
-          <button className="btn btn-primary" onClick={rerun}>Try again</button>
+          {kind === 'limit'
+            ? <button className="btn btn-primary" disabled={busy} onClick={() => cont(run.options?.max_cost ?? 2)}>Continue</button>
+            : <button className="btn btn-primary" onClick={rerun}>Try again</button>}
           <button className="btn" onClick={() => navigator.clipboard?.writeText(run.error?.error || '')}>Copy error details</button>
         </div>
         <details><summary>Technical details</summary><span className="mono">{run.error?.error}</span></details>

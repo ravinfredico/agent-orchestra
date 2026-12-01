@@ -105,6 +105,7 @@ class RunState:
         self.pending_finish: dict | None = None
         self.status = "created"    # created | running | finished | gave_up | failed | stopped | interrupted
         self.error: dict | None = None
+        self.limit_hit: str | None = None   # plan usage limit seen: its reset time ('' if unknown)
         self.approvals = None      # ApprovalBroker, set by the orchestrator
         self.tools = None          # OrchestraTools, set by the orchestrator
         self._seq = 0
@@ -126,6 +127,8 @@ class RunState:
     def budget_problem(self) -> str | None:
         """Return a reason string if the run is out of budget, else None."""
         b = self.config.budget
+        if self.limit_hit is not None:
+            return "the Claude plan's usage limit was hit"
         if self.usage.cost_usd >= b.max_cost_usd:
             return f"cost limit reached (${self.usage.cost_usd:.2f} of ${b.max_cost_usd:.2f})"
         if self.usage.assignments >= b.max_assignments:

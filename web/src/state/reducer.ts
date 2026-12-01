@@ -222,8 +222,8 @@ export function reduce(prev: RunView, e: RunEvent): RunView {
       break
     case 'run_failed':
       r.status = 'failed'
-      r.error = { error: e.error ?? '', kind: e.kind ?? 'crash', hint: e.hint ?? '' }
-      announce(r, e, 'Run crashed. ' + (e.hint ?? ''))
+      r.error = { error: e.error ?? '', kind: e.kind ?? 'crash', hint: e.hint ?? '', resets: e.resets ?? '' }
+      announce(r, e, (e.kind === 'limit' ? 'Plan limit hit. ' : 'Run crashed. ') + (e.hint ?? ''))
       break
     case 'run_stopped':
       r.status = 'stopped'

@@ -127,7 +127,7 @@ export interface RunView {
   final: string
   giveUp: boolean
   budgetReason: string
-  error: { error: string; kind: string; hint: string } | null
+  error: { error: string; kind: string; hint: string; resets?: string } | null
   replanning: boolean
   playbook: { id: string; title: string } | null
   lastSeq: number

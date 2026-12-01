@@ -29,6 +29,8 @@ class FakeTask:
     outward: tuple[str, dict] | None = None                # (tool_name, input) to ask approval for
     cost: float = 0.2
     attempts: int = 0
+    text: str = ""                                          # worker answers only this (e.g. the plan-limit notice)
+    hang: float = 0.0                                      # seconds the worker goes silent after its tools
 
 
 class FakeRunner:
@@ -64,6 +66,10 @@ class FakeRunner:
             await asyncio.sleep(self.delay)
             if on_tool_use:
                 on_tool_use(name, inp)
+        if t.hang:
+            await asyncio.sleep(t.hang)
+        if t.text:
+            return AgentResult(text=t.text, turns=1, cost_usd=0.0, is_error=True, error=t.text)
         if t.outward and can_use_tool:
             name, inp = t.outward
             await can_use_tool(name, inp, None)

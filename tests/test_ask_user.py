@@ -110,3 +110,29 @@ def test_only_one_ask_user_at_a_time(tmp_path):
     second, first, asked = asyncio.run(go())
     assert second.get("is_error") and "already waiting" in text(second)
     assert "said GO" in text(first) and asked == 1
+
+
+def test_ask_user_refuses_progress_and_keep_waiting_questions(tmp_path):
+    s, tools = setup(tmp_path)
+    for q in ["The render is still running. Reply ok to continue waiting.",
+              "Should I continue?", "Progress update: 3 of 5 sets done"]:
+        res = asyncio.run(tools.ask_user({"question": q}))
+        assert res.get("is_error") and "Not a stop" in text(res), q
+    assert not [e for e in read_events(s.run_dir) if e["type"] == "approval_requested"]
+
+
+def test_ask_user_caps_stops_per_run(tmp_path):
+    from orchestra.tools import MAX_ASKS
+    s, tools = setup(tmp_path)
+
+    async def one():
+        task = asyncio.create_task(tools.ask_user({"question": "Do these characters work?"}))
+        await asyncio.sleep(0.02)
+        ev = [e for e in read_events(s.run_dir) if e["type"] == "approval_requested"][-1]
+        s.approvals.resolve(ev["approval_id"], True)
+        return await task
+
+    for _ in range(MAX_ASKS):
+        asyncio.run(one())
+    res = asyncio.run(tools.ask_user({"question": "Pick a song"}))
+    assert res.get("is_error") and "Decide yourself" in text(res)

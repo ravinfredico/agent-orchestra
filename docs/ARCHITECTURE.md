@@ -148,7 +148,7 @@ Shapes:
 // options (all optional; defaults shown)
 {"allow_bash": false, "repo": "", "orchestrator_model": "sonnet", "worker_model": "sonnet",
  "pick_tier": true, "max_tier": "opus", "checker_model": "haiku", "max_cost": 5.0,
- "max_agents": 6, "max_assignments": 15, "max_attempts": 3, "max_steps": 25, "max_parallel": 3,
+ "max_agents": 6, "max_assignments": 15, "max_attempts": 3, "max_steps": 25, "max_parallel": 3, "stall_minutes": 20,
  "catalog": ["*"], "allowed_domains": []}
 // worker_model: the default tier when the orchestrator names none (pick_tier: true),
 //   or the tier every worker uses (pick_tier: false).
@@ -212,7 +212,7 @@ Every line in `log.jsonl` and every SSE message is one event:
 | `usage` | `cost_usd, delta_usd, model_calls, turns, assignments, agent, role, model, task_id` | totals after this change. `agent`, `role` (orchestrator, worker, checker), `model` and `task_id` say who spent `delta_usd` (M7). The orchestrator's usage lands when its turn ends |
 | `budget_exhausted` | `reason` | |
 | `finished` | `give_up, result` | terminal. `give_up` true means out of budget |
-| `run_failed` | `error, kind, hint` | terminal. `kind`: `auth`, `limit`, `crash` |
+| `run_failed` | `error, kind, hint, resets?` | terminal. `kind`: `auth`, `limit`, `crash`. `resets`: the plan limit's reset time as the CLI gave it |
 | `run_stopped` | | terminal |
 | `run_interrupted` | | terminal, written at server start |
 
@@ -223,10 +223,21 @@ usage, status, approvals). The replay page and the tests use the same reducer.
 | Kind | Detected by | UI copy |
 |---|---|---|
 | `auth` | CLI exit with "not logged in", 401, "invalid api key" | "Your Claude login expired…" with fix steps |
-| `limit` | "usage limit", "rate limit", 429 | "You've hit your plan's usage limit. It resets at <time>." |
+| `limit` | the CLI's short notice ("You've hit your session limit · resets 3pm"), from the orchestrator, a worker or a checker (`orchestra/limits.py`); or "usage limit", "rate limit", 429 in a crash | "You've hit your plan's usage limit. It resets at <time>." + Continue |
 | `crash` | anything else | "The run crashed" + technical details |
 
 A worker error inside an attempt is not a crash. It is fed back to the inner loop as feedback, as today.
+
+Two exceptions:
+- **Plan limit in a worker or checker:** the task goes back to `pending` (the try doesn't count), an
+  `attempt_failed` with short "plan usage limit" is logged, and the run ends at once as `run_failed`
+  kind `limit`. No nudges, no checker. Continue starts a new run with the unfinished tasks.
+- **Stuck worker:** a worker attempt with no tool call for `stall_minutes` (default 20; 0 turns it off)
+  is stopped. It counts as a failed try (short "worker stuck") with feedback to avoid commands that
+  wait forever. The Bash tool caps one command at 10 minutes, so 20 is safe for renders.
+
+`ask_user` refuses questions that only report progress or ask whether to keep going or waiting, and
+allows at most 4 stops per run.
 
 ## 9. Tool catalog
 The orchestrator can only give agents tools from the catalog. `tools.catalog.json`:

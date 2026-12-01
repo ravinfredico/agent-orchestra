@@ -102,7 +102,8 @@ def fold(run_dir: Path) -> dict:
         elif t in STATUS_FOR and STATUS_FOR[t]:
             d["status"] = STATUS_FOR[t]
             if t == "run_failed":
-                d["error"] = {"error": e.get("error"), "kind": e.get("kind"), "hint": e.get("hint")}
+                d["error"] = {"error": e.get("error"), "kind": e.get("kind"), "hint": e.get("hint"),
+                              "resets": e.get("resets")}
         if t in TERMINAL_EVENTS:
             d["ended_at"] = e["t"]
             pending.clear()

@@ -6,17 +6,18 @@ Each handler is a plain async function (easy to test), wrapped as an in-process 
 import asyncio
 import json
 import re
+import time
 from pathlib import Path
 
 from claude_agent_sdk import create_sdk_mcp_server, tool
 
-from . import checks, prompts
+from . import checks, limits, prompts
 from .approvals import make_can_use_tool
 from .catalog import Catalog, load_catalog
 from .config import TIERS, clamp_tier, step_up
 from .connectors import DISABLE_ENV
 from .playbooks import Playbook, load_playbooks
-from .runner import run_agent as default_runner
+from .runner import AgentResult, run_agent as default_runner
 from .state import AgentSpec, RunState, Task
 
 SERVER_NAME = "orchestra"
@@ -25,6 +26,13 @@ MCP_TOOL_NAMES = [f"mcp__{SERVER_NAME}__{n}" for n in TOOL_NAMES]
 
 ASK_TIMEOUT = 115 * 60   # seconds an ask_user stop waits, inside the 2 h tool time limit
 MEDIA_EXT = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm", ".mov"}
+STALLED = "Worker stuck:"
+MAX_ASKS = 4             # ask_user stops per run (the cartoon-short playbook names two)
+# questions that only report progress or ask leave to keep going: never a reason to stop the user
+NOT_A_STOP = re.compile(
+    r"\b(continue waiting|keep waiting|wait (longer|more)|still (running|working|rendering|waiting)|"
+    r"(ok|okay|fine) to (continue|proceed|keep going|wait)|should i (continue|proceed|keep going|wait)|"
+    r"shall i (continue|proceed|keep going)|progress update|status update)\b", re.I)
 MAX_OUTPUT_BACK = 3000  # chars of worker output returned to the orchestrator
 SCAN_SKIP = {".git", ".agents", "node_modules", "__pycache__", ".venv"}
 
@@ -96,6 +104,7 @@ class OrchestraTools:
         self.catalog = catalog or load_catalog()
         self.playbooks = playbooks if playbooks is not None else load_playbooks()
         self._asking = False   # one ask_user stop at a time
+        self._asks = 0         # stops so far this run
         self._owned: dict[str, str] = {}   # file path -> running task that owns it
 
     # ---- read_playbook ------------------------------------------------------
@@ -373,7 +382,10 @@ class OrchestraTools:
             reported: set[str] = set()
             before = snapshot(s.workspace)
 
+            last_seen = [time.monotonic()]   # the stall watchdog's clock: any tool call resets it
+
             def on_tool_use(tool_name: str, tool_input: dict, _tid=task_id, _agent=agent_name):
+                last_seen[0] = time.monotonic()
                 s.log("worker_activity", task_id=_tid, agent=_agent, tool=tool_name,
                       summary=activity_summary(tool_name, tool_input, s.workspace))
                 if tool_name in ("Write", "Edit") and tool_input.get("file_path"):
@@ -385,7 +397,7 @@ class OrchestraTools:
             if toolset.needs_approval_callback:
                 can_use = make_can_use_tool(s.approvals, toolset, agent_name, task_id)
 
-            work = await self.runner(
+            work = await self._watched(self.runner(
                 prompt=prompts.worker_task_prompt(task_text, done_when, feedback,
                                                   scratch=f".agents/{agent_name}/"),
                 system_prompt=agent.system_prompt,
@@ -401,14 +413,21 @@ class OrchestraTools:
                 cwd=s.workspace,
                 max_turns=b.max_worker_turns,
                 on_tool_use=on_tool_use,
-            )
+            ), last_seen)
             s.record_usage(work.turns, work.cost_usd, agent=agent_name, role="worker", model=model,
                            task_id=task_id)
             t.output = work.text
             self._report_new_files(before, reported, task_id, agent_name, t.owns)
 
+            if (resets := limits.detect(work.error) if work.is_error else None) is None:
+                resets = limits.detect(work.text)
+            if resets is not None:  # the plan limit, not a real failure: the task waits for Continue
+                return self._limit_stop(t, attempt, resets)
+
             verdict, by, results = None, "model", None
-            if work.is_error and not work.text:
+            if work.is_error and work.error.startswith(STALLED):
+                fb, short, by = work.error, "worker stuck", "worker"
+            elif work.is_error and not work.text:
                 fb, short, by = f"Worker errored: {work.error}", "worker errored", "worker"
             else:
                 if task_checks:  # 2a. cheap checks first: no model call
@@ -436,6 +455,8 @@ class OrchestraTools:
                     )
                     s.record_usage(check.turns, check.cost_usd, role="checker", model=cfg.checker_model,
                                    task_id=task_id)
+                    if (resets := limits.detect(check.error or check.text)) is not None:
+                        return self._limit_stop(t, attempt, resets)
                     verdict = check.structured if isinstance(check.structured, dict) else _parse_verdict(check.text)
                     fb = verdict.get("reason", "") or ""
                     short = (verdict.get("short") or prompts.short_reason(fb))[:60]
@@ -525,6 +546,41 @@ class OrchestraTools:
         s.save_board()
         return _ok("Accepted. The run is complete, stop now.")
 
+    def _limit_stop(self, t: Task, attempt: int, resets: str) -> dict:
+        """The plan limit hit this attempt: flag the run, put the task back to pending, tell the orchestrator to stop."""
+        s = self.s
+        s.limit_hit = resets
+        t.status, t.attempts = "pending", attempt - 1
+        t.short = "plan usage limit"
+        s.log("attempt_failed", task_id=t.task_id, attempt=attempt, reason=limits.hint(resets),
+              short=t.short, checked_by="worker")
+        s.save_board()
+        return _err("STOPPED: the Claude plan's usage limit was hit. Do nothing else; end your turn now. "
+                    "The run pauses and the user continues it after the reset.")
+
+    async def _watched(self, work, last_seen: list[float]) -> AgentResult:
+        """Run a worker attempt; stop it if it makes no tool call for `stall_minutes` (a hung command)."""
+        limit = self.s.config.budget.stall_minutes * 60
+        job = asyncio.ensure_future(work)
+        if limit <= 0:
+            return await job
+        try:
+            while True:
+                done, _ = await asyncio.wait({job}, timeout=min(30.0, limit / 4))
+                if done:
+                    return job.result()
+                if time.monotonic() - last_seen[0] > limit:
+                    job.cancel()
+                    await asyncio.gather(job, return_exceptions=True)
+                    mins = f"{self.s.config.budget.stall_minutes:g}"
+                    return AgentResult(text="", is_error=True, error=(
+                        f"{STALLED} no tool call for {mins} minutes, so it was stopped (a command probably hung). "
+                        "Never run commands that wait forever: no watch or polling loops (pgrep, tail -f), no servers "
+                        "in the foreground. Use timeouts, and run long jobs in the background with a time limit."))
+        finally:
+            if not job.done():
+                job.cancel()
+
     # ---- steering -------------------------------------------------------------
 
     async def ask_user(self, args: dict) -> dict:
@@ -539,12 +595,19 @@ class OrchestraTools:
             f = str(f).strip().lstrip("/")
             if f and ".." not in Path(f).parts and (s.workspace / f).is_file() and f not in files:
                 files.append(f)
+        if NOT_A_STOP.search(question):
+            return _err("Not a stop. ask_user is only for the decisions the playbook or the user named (pick an "
+                        "idea, approve designs). Never use it to report progress or to ask whether to keep going "
+                        "or keep waiting: just continue the work.")
+        if self._asks >= MAX_ASKS:
+            return _err(f"You have already stopped the user {MAX_ASKS} times. Decide yourself and continue.")
         if self._asking:
             return _err("You are already waiting for the user's answer to another ask_user. Ask one thing at a time.")
         if s.approvals is None or not s.approvals.interactive:
             return _ok("Nobody is watching this run, so there is no one to ask. "
                        + (f"Go ahead with your recommendation: {recommend}" if recommend else "Use your best judgement."))
         self._asking = True
+        self._asks += 1
         try:
             decision = await s.approvals.ask(agent="orchestrator", task_id="", tool="ask_user", catalog_id="you",
                                              tool_input={"question": question, "recommendation": recommend},
@@ -648,9 +711,10 @@ class OrchestraTools:
 
         ask = tool(
             "ask_user",
-            "Stop and ask the user for an OK before spending more: e.g. pick a story idea, or approve character designs. "
-            "Show your options as files (images or a short .md). Waits for the answer; their messages come back with it. "
-            "Use it only at the stops the playbook or the user asks for.",
+            "Stop for a decision only the user can make, at the stops the playbook or the user named (e.g. pick a "
+            "story idea, approve character designs). Show the options as files (images or a short .md). Waits for "
+            "the answer; their messages come back with it. Never use it to report progress, to say a worker is "
+            "still running, or to ask whether to continue or keep waiting: just keep working.",
             {
                 "type": "object",
                 "properties": {

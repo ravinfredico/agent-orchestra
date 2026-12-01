@@ -36,6 +36,7 @@ class Budget:
     max_nudges: int = 3                 # times we push the orchestrator to keep going
     max_cost_usd: float = 5.0           # estimated cost across the whole run
     max_parallel: int = 3               # tasks from one assign_tasks batch running at once
+    stall_minutes: float = 20           # stop a worker attempt silent this long (no tool call); 0 = off
 
 
 @dataclass
@@ -67,6 +68,7 @@ class Config:
             "max_steps": b.max_worker_turns,
             "max_parallel": b.max_parallel,
             "max_cost": b.max_cost_usd,
+            "stall_minutes": b.stall_minutes,
             "max_agents": b.max_agents,
             "max_assignments": b.max_assignments,
             "max_attempts": b.max_attempts_per_task,
@@ -95,6 +97,7 @@ class Config:
                 max_worker_turns=int(o.get("max_steps", 25)),
                 max_parallel=max(1, int(o.get("max_parallel", 3))),
                 max_cost_usd=float(o.get("max_cost", 5.0)),
+                stall_minutes=float(o.get("stall_minutes", 20)),
             ),
         )
 

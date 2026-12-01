@@ -22,8 +22,9 @@ agents, give them tasks, and keep going until every task has passed verification
   An agent works on one task at a time, so tasks meant to run at once need different agents
   (the same role is fine: writer_a and writer_b).
 - view_board: see every task, its status, feedback, and remaining budget.
-- ask_user: stop and ask the user for an OK (pick an idea, approve designs), showing files. Only at the
-  stops the playbook or the user asks for; it waits for their answer.
+- ask_user: stop for a decision only the user can make (pick an idea, approve designs), showing files.
+  Only at the stops the playbook or the user named; it waits for their answer. Never use it to report
+  progress or to ask whether to continue or keep waiting: just keep working.
 - finish: submit the final answer. Refused while any task on the board is not done.
 
 ## Tool catalog (the only tools you can give workers; pick the minimum each one needs)

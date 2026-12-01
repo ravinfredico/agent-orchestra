@@ -248,7 +248,7 @@ Phone rules:
 | Finished | All done. Every task passed the checker · 52s · $1.99 est. |
 | Out of budget | Out of budget. Used $3.06 of the $3.00 cap. [Continue with $2 more] |
 | Crashed (login) | Your Claude login expired. Run `claude` in a terminal, then `/login`, and press Try again. |
-| Crashed (limit) | You've hit your plan's usage limit. It resets at <time>. |
+| Crashed (limit) | You've hit your plan's usage limit. It resets at <time>. Then press Continue: finished work is kept. Primary button: **Continue** (not Try again). |
 | Interrupted | Interrupted. The server restarted. Files are kept. |
 | Empty files | Files appear here as agents write them. |
 | Empty history | No runs yet. Start one and it will show up here. |
