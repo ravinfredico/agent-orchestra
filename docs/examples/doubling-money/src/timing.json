@@ -1,0 +1,27 @@
+{
+  "total_seconds": 48.5,
+  "voice": "am_michael",
+  "engine": "kokoro",
+  "sentences": [
+    {"shot": 1, "text": "One thousand rupiah.", "start": 0.0, "end": 1.067},
+    {"shot": 1, "text": "Doubles daily.", "start": 1.347, "end": 2.115},
+    {"shot": 2, "text": "Day four: eight thousand.", "start": 2.0, "end": 3.728},
+    {"shot": 2, "text": "Kerupuk for everyone!", "start": 4.008, "end": 5.608},
+    {"shot": 3, "text": "Day six: thirty-two thousand.", "start": 5.5, "end": 6.993},
+    {"shot": 3, "text": "Es teh, gorengan!", "start": 7.273, "end": 8.319},
+    {"shot": 4, "text": "Day eight: one hundred twenty-eight thousand.", "start": 8.5, "end": 10.761},
+    {"shot": 4, "text": "Nasi padang!", "start": 11.041, "end": 12.108},
+    {"shot": 5, "text": "Day eleven: one million twenty-four thousand rupiah.", "start": 12.0, "end": 14.411},
+    {"shot": 5, "text": "Martabak party!", "start": 14.691, "end": 15.672},
+    {"shot": 6, "text": "Day fourteen: eight million one hundred ninety-two thousand.", "start": 16.0, "end": 18.581},
+    {"shot": 6, "text": "Food cart!", "start": 18.861, "end": 19.608},
+    {"shot": 7, "text": "Day seventeen: sixty-five million five hundred thirty-six thousand.", "start": 20.0, "end": 23.157},
+    {"shot": 7, "text": "Warung!", "start": 23.437, "end": 23.992},
+    {"shot": 8, "text": "Day twenty: five hundred twenty-four million, two hundred eighty-eight thousand.", "start": 24.0, "end": 27.157},
+    {"shot": 8, "text": "Restaurant!", "start": 27.437, "end": 28.163},
+    {"shot": 9, "text": "Day twenty-four: eight billion, three hundred eighty-eight million, six hundred eight thousand.", "start": 28.5, "end": 33.428},
+    {"shot": 10, "text": "Day twenty-seven: sixty-seven billion, one hundred eight million, eight hundred sixty-four thousand.", "start": 33.5, "end": 38.983},
+    {"shot": 11, "text": "Day thirty: five hundred thirty-six billion, eight hundred seventy million, nine hundred twelve thousand rupiah!", "start": 39.0, "end": 45.165},
+    {"shot": 12, "text": "What would you buy on day thirty?", "start": 45.0, "end": 46.899}
+  ]
+}

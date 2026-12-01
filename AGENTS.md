@@ -121,7 +121,7 @@ These files are meant to get better over time.
 ## Status
 - Branch `feat/chacha-pa`. M1 to M11 done. M11 Studio (`/studio`) checked live 2026-12-01; free `video` tool (Edge TTS + ffmpeg) replaces ElevenLabs.
 - VPS hosting built (`deploy/`, `docs/HOSTING.md`; Tencent Cloud, Ubuntu 24.04, 2 GB), not yet run on the VPS.
-- M12 in progress: animated story Shorts (`cartoon-short` playbook, `ask_user` stops, media in the thread, Kokoro + music + effects in `studio/audio.py`). Next: stop cleanly on the plan limit (HANDOVER "Next session").
+- M12 in progress: animated story Shorts (`cartoon-short` playbook, `ask_user` stops, media in the thread, Kokoro + music + effects in `studio/audio.py`). First video made end to end (`docs/examples/doubling-money/`); plan-limit stop and stuck-worker watchdog done. Next: make the Shorts look good (HANDOVER "Next session").
 - Orchestrator playbooks added (pstack-style). pstack is enabled for development (see CLAUDE.md).
 - M7 (parallel and cheaper) done offline: model tier per task with one step-up, cheap checks,
   Cheap preset, `assign_tasks` with dependencies, usage by agent and model.

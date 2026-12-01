@@ -138,7 +138,7 @@ Small leftover seen: the room shows the final answer twice (the orchestrator's l
 |---|---|
 | Make a 3D cartoon Short, agents design everything ("Dancing Plague of 1518") | Finished, $0.50, 32 min, 47 s video. The user's verdict: sound bad, characters weak, no hook, story dull, script too thin. That feedback became M12 (stages, stops, Kokoro, playbook). |
 | Same with the `cartoon-short` playbook and the user's own idea | Story stop worked (the user's idea replaced the 8 suggestions). Script and cast passed (saved in `docs/examples/doubling-money/`). Then the **Claude plan session limit** hit during the character stage; the run ended "gave up". $0.69. |
-| Resume doubling-money from the saved script (2026-12-01) | Designer (sonnet) built 3 character sheets and 5 sets in Remotion + three; checks and checker passed. The orchestrator asked about the characters **and** started sound in parallel; its turn ended before the answer, so the engine nudged 3 times and it finished without the render ($0.87). Fixed: an open `ask_user` counts as busy. User said GO; stage 5 ran as its own run. |
+| Resume doubling-money from the saved script (2026-12-01) | Designer (sonnet) built 3 character sheets and 5 sets in Remotion + three; checks and checker passed. The orchestrator asked about the characters **and** started sound in parallel; its turn ended before the answer, so the engine nudged 3 times and it finished without the render ($0.87). Fixed: an open `ask_user` counts as busy. User said GO; stage 5 ran as its own run: 12 shots, two checker rounds (a wrong caption, a cropped shot), then a passing render ($1.62). Saved in `docs/examples/doubling-money/` with the video. Works end to end, but the user found the look poor. |
 
 ## Next session: start here
 Done 2026-12-01 (second session): plan-limit stop (`orchestra/limits.py`, `run_failed` kind `limit` + `resets`,
@@ -147,10 +147,14 @@ Continue button), `ask_user` tightened (no progress or keep-waiting questions, m
 stuck-worker watchdog (`stall_minutes`, default 20). The doubling-money video resumed live: characters, sets and
 sound passed (the user approved the characters), then a stage-5 run for camera and render (see Live runs).
 
-1. Run `npm run a11y` for the M12 UI and update DESIGN.md (T6 media, ask card) and ARCHITECTURE.md
+1. **Make the Shorts look good** (the user thinks ChaCha can, with better guidance): the first video is stiff and
+   flat. Raise the bar in `cartoon-short`: motion in every shot, characters that move and talk (mouth with
+   narration), depth and light, richer camera moves. Add a taste check that looks at frames and fails flat or
+   static shots, not only facts. Consider illustrated character images instead of shapes drawn in code.
+2. Run `npm run a11y` for the M12 UI and update DESIGN.md (T6 media, ask card) and ARCHITECTURE.md
    (`approval_requested` gains `question`, `files`, `recommendation`; `ask_user` tool).
-2. A real plan-limit hit hasn't been seen since the fix: check the run ends `run_failed` kind `limit` with the reset time.
-3. Hosting on the VPS, then watch runs from the phone (a Cloudflare quick tunnel can't connect from cloud sessions).
+3. A real plan-limit hit hasn't been seen since the fix: check the run ends `run_failed` kind `limit` with the reset time.
+4. Hosting on the VPS, then watch runs from the phone (a Cloudflare quick tunnel can't connect from cloud sessions).
 
 ## How the live runs were set up (cloud session)
 - `pip install -r requirements.txt -r requirements-studio.txt`, `apt-get install -y bubblewrap socat` (sandbox; the
