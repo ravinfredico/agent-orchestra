@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest'
 import demo from '../test/fixtures/demo.json'
 import budget from '../test/fixtures/budget.json'
-import { agentMood, cardLook, emptyRun, reduce, reduceAll } from './reducer'
+import { agentMood, cardLook, emptyRun, reduce, reduceAll, sameAnswer } from './reducer'
 import type { RunEvent } from './types'
 
 const demoEvents = demo as RunEvent[]
 
 describe('reducer', () => {
+  it('drops the last orchestrator message when finish repeats it', () => {
+    const answer = 'The report is in report.md with five sources and a one-line summary on top.'
+    const base = { run_id: 'r', t: 0 }
+    const ev = [
+      { ...base, seq: 1, type: 'run_started', task: 'x', title: 'x' },
+      { ...base, seq: 2, type: 'orchestrator_said', text: answer },
+      { ...base, seq: 3, type: 'finished', result: answer, give_up: false },
+    ] as unknown as RunEvent[]
+    const r = reduceAll(ev, 'r')
+    expect(r.thread.filter((i) => i.kind === 'say')).toHaveLength(0)
+    expect(r.final).toBe(answer)
+    expect(sameAnswer('Wrapping up.', answer)).toBe(false)
+  })
+
+
   it('replays the demo run to a finished state', () => {
     const r = reduceAll(demoEvents)
     expect(r.status).toBe('finished')

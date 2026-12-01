@@ -20,7 +20,7 @@ from orchestra.tools import OrchestraTools
 from server.app import create_app
 from server.runs import RunManager
 from server.teams import (PAST_HEADER, TeamError, TeamStore, clean_team, cron_matches, due_slots, parse_cron,
-                          room_items)
+                          room_items, same_answer)
 
 CATALOG = ["files.read", "files.write", "web"]
 TEAM = {"name": "Stocks desk", "goal": "Daily brief on my watchlist",
@@ -301,6 +301,33 @@ def test_room_items_fold(tmp_path):
     items = room_items([{"t": 0, "type": "trigger_skipped", "what": "the 09:00 run", "why": "busy"}], [s.run_dir])
     assert [i["kind"] for i in items] == ["system", "you", "agent", "handoff", "you", "result", "agent"]
     assert items[3]["to"] == "writer" and items[5]["text"] == "Draft passed: all good" and items[6]["final"]
+
+
+def test_room_shows_the_final_answer_once(tmp_path):
+    answer = "The brief is in brief.md: three movers, two earnings dates, no trades."
+    s = RunState("Brief", Config(), tmp_path / "r1", trigger={"kind": "message"})
+    s.log("run_started", task="Brief", title="Brief", trigger={"kind": "message"})
+    s.log("orchestrator_said", text="On it")
+    s.log("task_assigned", task_id="t1", title="Draft", agent="writer")
+    s.log("task_passed", task_id="t1", short="ok")
+    s.log("orchestrator_said", text=answer + "\n")
+    s.log("finished", result=answer, give_up=False)
+    texts = [i["text"] for i in room_items([], [s.run_dir])]
+    assert texts.count(answer) == 1 and "On it" in texts and texts[-1] == answer
+    # a different closing message stays
+    s2 = RunState("Brief", Config(), tmp_path / "r2", trigger={"kind": "message"})
+    s2.log("run_started", task="Brief", title="Brief", trigger={"kind": "message"})
+    s2.log("orchestrator_said", text="Thanks, wrapping up now.")
+    s2.log("finished", result=answer, give_up=False)
+    assert [i["text"] for i in room_items([], [s2.run_dir])][-2:] == ["Thanks, wrapping up now.", answer]
+
+
+def test_same_answer():
+    long = "Saved three videos to the studio with captions and hashtags, ready to post."
+    assert same_answer(long, " " + long.upper())
+    assert same_answer(long, "Summary: " + long + " Enjoy.")
+    assert not same_answer("Done", "Done and more words here")   # too short to count as contained
+    assert not same_answer("", long) and not same_answer("Something else entirely, said at the end.", long)
 
 
 def test_demo_run_survives_a_mid_run_message(tmp_path):

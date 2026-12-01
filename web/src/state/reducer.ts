@@ -21,6 +21,15 @@ export function emptyRun(id = ''): RunView {
   }
 }
 
+/** True when an orchestrator message repeats the final result. Mirrors server/teams.py same_answer. */
+export function sameAnswer(said = '', result = ''): boolean {
+  const norm = (s: string) => s.split(/\s+/).filter(Boolean).join(' ').toLowerCase()
+  const a = norm(said), b = norm(result)
+  if (!a || !b) return false
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  return a === b || (short.length >= 40 && long.includes(short))
+}
+
 function announce(r: RunView, e: RunEvent, text: string, assertive = false) {
   r.announcements = [...r.announcements.slice(-20), { seq: e.seq, text, assertive }]
 }
@@ -193,6 +202,11 @@ export function reduce(prev: RunView, e: RunEvent): RunView {
       r.status = e.give_up ? 'gave_up' : 'finished'
       r.final = e.result ?? ''
       r.giveUp = !!e.give_up
+      {
+        // the orchestrator often says its answer, then repeats it in finish: show it once (server/teams.py same_answer)
+        const last = r.thread[r.thread.length - 1]
+        if (last && last.kind === 'say' && sameAnswer(last.text, r.final)) r.thread = r.thread.slice(0, -1)
+      }
       announce(r, e, e.give_up ? 'Run ended: out of budget' : 'Run finished. Every task passed.')
       break
     case 'run_failed':

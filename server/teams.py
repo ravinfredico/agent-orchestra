@@ -249,6 +249,15 @@ def due_slots(team: dict, now: float | None = None) -> list[tuple[int, str]]:
     return [(i, key) for i, slot in enumerate(team.get("schedule", [])) if cron_matches(slot["cron"], when)]
 
 
+def same_answer(said: str, result: str) -> bool:
+    """True when an orchestrator message repeats the final result (same words, or one holds the other)."""
+    a, b = " ".join((said or "").split()).lower(), " ".join((result or "").split()).lower()
+    if not a or not b:
+        return False
+    short, long_ = sorted((a, b), key=len)
+    return a == b or (len(short) >= 40 and short in long_)
+
+
 def room_items(team_events: list[dict], run_dirs: list[Path], limit: int = 200) -> list[dict]:
     """The room: your messages, the team's talk and hand-offs, from team runs' logs and team events."""
     items: list[dict] = []
@@ -295,8 +304,16 @@ def room_items(team_events: list[dict], run_dirs: list[Path], limit: int = 200) 
                 items.append({**base, "kind": "system", "approval_id": e.get("approval_id"),
                               "text": f"{word}: {asked.get(e.get('approval_id'), 'an action')}"})
             elif t == "finished":
-                items.append({**base, "kind": "agent", "from": "orchestrator", "final": True,
-                              "text": e.get("result", "")})
+                result = e.get("result", "")
+                # the orchestrator often says its answer, then repeats it in finish: show it once
+                for j in range(len(items) - 1, -1, -1):
+                    it = items[j]
+                    if it.get("run_id") != run_id or it["kind"] not in ("agent", "handoff", "result"):
+                        continue
+                    if it["kind"] == "agent" and not it.get("final") and same_answer(it["text"], result):
+                        del items[j]
+                    break
+                items.append({**base, "kind": "agent", "from": "orchestrator", "final": True, "text": result})
             else:
                 items.append({**base, "kind": "system", "text": {"run_failed": "The run crashed",
                               "run_stopped": "Stopped", "run_interrupted": "Interrupted"}[t]})
