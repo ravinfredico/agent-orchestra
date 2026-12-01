@@ -1,0 +1,3 @@
+# Optional extras for the studio (M11). deploy/setup-ubuntu.sh installs them.
+faster-whisper>=1.0   # local transcript of example videos (model "tiny", CPU, about 150 MB)
+yt-dlp                # best-effort download of a pasted TikTok link (upload works without it)

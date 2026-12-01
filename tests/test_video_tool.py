@@ -10,8 +10,7 @@ import pytest
 from orchestra.catalog import load_catalog
 from orchestra.config import Config
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mcp_servers"))
-import video  # noqa: E402
+from studio import media as video
 
 WORDS = [(0.1, 0.5, "Three"), (0.5, 0.9, "coffee"), (0.9, 1.4, "hacks"), (1.5, 1.8, "you"), (1.8, 2.3, "missed")]
 
