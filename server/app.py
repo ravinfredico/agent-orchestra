@@ -39,7 +39,8 @@ def make_studio_runner(mgr: RunManager, root: Path) -> "studio_api.StudioRunner"
     notify = (lambda title, msg: send(title, msg, "/studio")) if send else None
     if mgr.fake_mode:
         return studio_api.StudioRunner(Studio(root), fake_ask, speak=fake_speak(), notify=notify)
-    return studio_api.StudioRunner(Studio(root), studio_api.make_ask(mgr.runner), notify=notify)
+    from orchestra.runner import run_agent
+    return studio_api.StudioRunner(Studio(root), studio_api.make_ask(mgr.runner or run_agent), notify=notify)
 
 
 def create_app(manager: RunManager | None = None, runs_dir: Path = Path("runs"), web_dist: Path = WEB_DIST,

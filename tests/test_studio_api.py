@@ -126,3 +126,12 @@ def test_notifier_send(monkeypatch):
     n = Notifier("https://ntfy.sh", "t", "https://chacha.example", post=lambda u, b, tok: posts.append(b), background=False)
     n.send("3 videos ready", "cheap eats", "/studio")
     assert posts[0]["click"] == "https://chacha.example/studio" and posts[0]["title"] == "3 videos ready"
+
+
+def test_real_mode_falls_back_to_the_engine_runner(tmp_path):
+    from orchestra.runner import run_agent
+    from server.app import make_studio_runner
+    mgr = RunManager(tmp_path / "runs", fake_mode=False)
+    mgr.runner = None
+    r = make_studio_runner(mgr, tmp_path / "studio-data")
+    assert r.ask.__closure__ and any(c.cell_contents is run_agent for c in r.ask.__closure__)
