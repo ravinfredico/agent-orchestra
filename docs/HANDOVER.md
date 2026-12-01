@@ -1,6 +1,6 @@
 # Handover: ChaCha PA
 
-Last updated: 2026-11-28. Read this first in a new session, then `AGENTS.md`.
+Last updated: 2026-12-01. Read this first in a new session, then `AGENTS.md`.
 
 ## Where things are
 | What | Where |
@@ -184,9 +184,10 @@ You're continuing ChaCha PA in ravinfredico/agent-orchestra. Work on branch feat
 (main only has v1; everything from M7 on is on feat/chacha-pa). First fetch the branch, then read
 docs/HANDOVER.md, then AGENTS.md, then PRD section 13.
 
-State: M1 to M8 and the M9 team builder done and tested offline (148 pytest, 46 Vitest), plus the M6 replay page, the TikTok
-and ElevenLabs tools, and claude.ai connectors as team tools (found with `claude mcp list`, scoped per
-agent, writes need approval). Live checks passed on 2026-11-28 (Cheap run, team proposal, team run with steering); connectors still untried live.
+State: M1 to M10 done and tested offline (148 pytest, 46 Vitest): engine, server, web app, teams,
+the M9 team builder and the M10 video studio (the TikTok team saves videos with captions; I post by
+hand), plus the M6 replay page and claude.ai connectors as team tools (scoped per agent, writes need
+approval). Decided: VPS hosting, teams on my plan login, markets given in the prompt. Live checks passed on 2026-11-28 (Cheap run, team proposal, team run with steering); connectors still untried live.
 The app never touches logins: it runs my installed Claude Code (plan for personal use, API key for
 sharing). I'm on Windows (use `python`, not `py`), and my Claude usage burns fast, so keep this
 session lean and prefer cheap models.
