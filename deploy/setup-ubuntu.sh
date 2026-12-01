@@ -56,6 +56,10 @@ sudo -u "$APP_USER" bash -c "cd '$APP_DIR/web' && npm ci --no-audit --no-fund &&
 say "Claude Code for '$APP_USER' (sign in yourself afterwards; this script never does)"
 sudo -iu "$APP_USER" bash -c 'command -v claude >/dev/null || [ -x ~/.local/bin/claude ] || curl -fsSL https://claude.ai/install.sh | bash'
 
+say "Kokoro voice model for natural narration (about 120 MB, once)"
+KO=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+sudo -iu "$APP_USER" bash -c "mkdir -p ~/.cache/chacha/kokoro && cd ~/.cache/chacha/kokoro && for f in kokoro-v1.0.int8.onnx voices-v1.0.bin; do [ -s \$f ] || curl -fsSL -o \$f $KO/\$f; done" || echo "(Kokoro download failed: narration falls back to Edge voices)"
+
 say ".env with a fresh APP_TOKEN (kept if it exists)"
 ENV="$APP_DIR/.env"
 if [ ! -f "$ENV" ]; then

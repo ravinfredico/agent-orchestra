@@ -1,4 +1,4 @@
-"""MCP server for the free video tools (catalog id `video`). The work is in studio/media.py.
+"""MCP server for the free video tools (catalog id `video`). The work is in studio/media.py and studio/audio.py.
 
     python mcp_servers/video.py      # stdio; the catalog starts it for agents, in the agent's workspace
 """
@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from studio import audio  # noqa: E402
 from studio.media import (DEFAULT_VOICE, VideoError, list_voices, render_video, voiceover)  # noqa: E402
 
 
@@ -43,6 +44,32 @@ def main() -> None:
         """Render videos/<name>.mp4 at 1080x1920: the audio, burned-in captions (.srt) and a background
         image or clip from the workspace (cropped to fill), or a plain color. Takes about real time."""
         return safe(render_video, audio, name, captions, background, color)
+
+    @app.tool(name="narrate")
+    def narrate_tool(text: str, name: str, voice: str = "am_michael", speed: float = 1.0) -> dict:
+        """Natural narration with Kokoro (free, offline): audio/<name>.wav + .mp3 + word-timed .srt, plus the start and
+        end second of every sentence (use them to time shots). Voices: am_michael (warm storyteller), am_adam (deep),
+        am_fenrir (energetic), bm_george (British documentary), bm_lewis, af_heart (warm), af_bella (bright),
+        af_nicole (soft), bf_emma, bf_isabella. An Edge voice name (e.g. id-ID-ArdiNeural) uses Edge instead."""
+        return safe(audio.narrate, text, name, voice, speed)
+
+    @app.tool(name="music_bed")
+    def music_bed_tool(mood: str, seconds: float, name: str = "music") -> dict:
+        """A music bed composed in code, no licence needed: audio/<name>.wav. Moods: mysterious, playful, epic, tense, warm."""
+        return safe(audio.music_bed, mood, seconds, name)
+
+    @app.tool(name="sound_effect")
+    def sound_effect_tool(kind: str, name: str = "") -> dict:
+        """A sound effect made in code: audio/sfx-<kind>.wav. Kinds: whoosh (cuts), pop (text, small reveals),
+        boom (big reveal, title), ding (fact, number), tick (clock, counting), riser (build-up), crowd, drumroll."""
+        return safe(audio.sound_effect, kind, name)
+
+    @app.tool(name="mix_audio")
+    def mix_audio_tool(voice: str, name: str = "final", music: str = "", effects: list[dict] | None = None,
+                       music_db: float = -14.0) -> dict:
+        """Mix the soundtrack: voice on top, music looped and lowered under the voice (music_db, -14 default), and
+        effects as [{"file": "audio/sfx-whoosh.wav", "at": 3.2, "db": -6}]. Writes audio/<name>.m4a, voice length."""
+        return safe(audio.mix_audio, voice, name, music, effects or [], music_db)
 
     app.run()
 
