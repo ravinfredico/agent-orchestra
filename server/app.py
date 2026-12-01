@@ -17,7 +17,7 @@ from orchestra import builder, fake
 from orchestra.playbooks import load_playbooks
 from orchestra.state import TERMINAL_EVENTS, auth_mode, read_events
 
-from . import auth, studio
+from . import auth, studio, studio_api
 from .runs import RunError, RunManager
 from .teams import TeamError, TeamRunner, TeamStore, room_items
 
@@ -31,9 +31,21 @@ TEXT_TYPES = {".md": "text/markdown", ".py": "text/x-python", ".ts": "text/plain
               ".html": "text/plain", ".css": "text/plain", ".sh": "text/plain"}
 
 
+def make_studio_runner(mgr: RunManager, root: Path) -> "studio_api.StudioRunner":
+    """The M11 studio: real Claude calls through the engine's runner, or scripted ones in demo mode."""
+    from studio.pipeline import fake_ask, fake_speak
+    from studio.store import Studio
+    send = getattr(mgr.notify, "send", None)
+    notify = (lambda title, msg: send(title, msg, "/studio")) if send else None
+    if mgr.fake_mode:
+        return studio_api.StudioRunner(Studio(root), fake_ask, speak=fake_speak(), notify=notify)
+    return studio_api.StudioRunner(Studio(root), studio_api.make_ask(mgr.runner), notify=notify)
+
+
 def create_app(manager: RunManager | None = None, runs_dir: Path = Path("runs"), web_dist: Path = WEB_DIST,
-               teams_dir: Path | None = None, schedule: bool = True) -> FastAPI:
+               teams_dir: Path | None = None, schedule: bool = True, studio_dir: Path | None = None) -> FastAPI:
     mgr = manager or RunManager(runs_dir)
+    studio_runner = make_studio_runner(mgr, studio_dir or mgr.runs_dir.parent / "studio-data")
 
     store = TeamStore(teams_dir or mgr.runs_dir.parent / "teams")  # teams/ next to runs/
     teams = TeamRunner(store, mgr, lambda: [e.id for e in mgr.catalog.entries if e.enabled])
@@ -42,9 +54,14 @@ def create_app(manager: RunManager | None = None, runs_dir: Path = Path("runs"),
     async def lifespan(app):
         mgr.recover()
         scheduler = asyncio.create_task(teams.loop()) if schedule else None
+        studio_tasks = await studio_runner.start()
+        if not schedule:
+            studio_tasks.pop().cancel()   # no schedule loop in tests
         yield
         if scheduler:
             scheduler.cancel()
+        for t in studio_tasks:
+            t.cancel()
         for h in list(mgr.active.values()):
             if h.task:
                 h.task.cancel()
@@ -52,7 +69,9 @@ def create_app(manager: RunManager | None = None, runs_dir: Path = Path("runs"),
     app = FastAPI(title="ChaCha PA", version=VERSION, lifespan=lifespan)
     app.state.manager = mgr
     app.state.teams = teams
+    app.state.studio = studio_runner
     guard = [Depends(auth.require_auth)]
+    studio_api.mount(app, guard, studio_runner)
 
     @app.exception_handler(RunError)
     async def run_error(_, exc: RunError):

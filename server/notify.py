@@ -82,6 +82,15 @@ class Notifier:
             self.post(self.url, body, self.token)
 
 
+    def send(self, title: str, message: str, path: str = "/") -> None:
+        """A push that isn't about a run (the studio's "videos ready")."""
+        body = {"topic": self.topic, "title": title[:120], "message": _short(message), "click": f"{self.public_url}{path}"}
+        if self.background:
+            threading.Thread(target=self.post, args=(self.url, body, self.token), daemon=True).start()
+        else:
+            self.post(self.url, body, self.token)
+
+
 def from_env(title_of: Callable[[str], str] = lambda run_id: "", env=os.environ) -> Notifier | None:
     url, topic = env.get("NTFY_URL", "").strip(), env.get("NTFY_TOPIC", "").strip()
     if not url or not topic:
