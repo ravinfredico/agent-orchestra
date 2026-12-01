@@ -152,6 +152,8 @@ These files are meant to get better over time.
   adding one, not just the new tests.
 - In server tests, read run events with `read_events(run_dir)`: `/api/runs/{id}/events` is an SSE
   stream, and the team room shows only final task outcomes, not failed tries.
+- The orchestrator's tool calls can outlive the CLI's tool time limit: keep `MCP_TOOL_TIMEOUT` raised and wait for busy workers before nudging.
+- Shell's sandbox needs `bubblewrap` and `socat` installed, or Claude Code runs commands unsandboxed (it only warns).
 - Keep `studio/` free of `orchestra` and `server` imports (a test checks it); the host passes `ask`.
 - ffmpeg `force_style` uses old SSA alignment numbers: 10 is middle centre, 5 is top left.
 - edge-tts reads certifi at import; behind the cloud proxy set `SSL_CERT_FILE=/root/.ccr/ca-bundle.crt`.

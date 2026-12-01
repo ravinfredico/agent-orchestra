@@ -31,7 +31,7 @@ fi
 say "System packages: Python, git, ffmpeg (video renders), a caption font, firewall"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q git curl ca-certificates python3-venv python3-pip python-is-python3 ffmpeg fonts-dejavu-core ufw
+apt-get install -y -q git curl ca-certificates python3-venv python3-pip python-is-python3 ffmpeg fonts-dejavu-core ufw bubblewrap socat
 
 say "Node.js 22 (builds the web app; Claude Code tools like the browser use npx)"
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then

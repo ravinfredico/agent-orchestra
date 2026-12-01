@@ -95,14 +95,17 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
         permission_mode="dontAsk",
         max_turns=config.budget.max_orchestrator_turns,
         setting_sources=[],
-        env=dict(DISABLE_ENV),          # your claude.ai connectors are for workers that were given them
+        # your claude.ai connectors are for workers that were given them. assign_task waits for a whole
+        # worker attempt, which can take many minutes: lift the CLI's tool-call time limit for it.
+        env={**DISABLE_ENV, "MCP_TOOL_TIMEOUT": str(TOOL_TIMEOUT_MS)},
     )
 
     try:
         async with client_factory(options=options) as client:
             prompt = f"User task:\n{task}\n\nStart by planning, then create your agents."
             orch_cost = 0.0
-            for round_no in range(config.budget.max_nudges + 1):
+            round_no, waits = 0, 0
+            while round_no <= config.budget.max_nudges:
                 await client.query(prompt)
                 async for msg in client.receive_response():
                     if isinstance(msg, AssistantMessage):
@@ -129,6 +132,17 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
                     )
                     if round_no == config.budget.max_nudges:
                         break
+                    round_no += 1
+                    continue
+                # A worker can still be busy after the orchestrator's turn ends (a tool call that ran past
+                # the CLI's time limit keeps going in the background). Wait for it; that's no reason to nudge.
+                if waits < MAX_WAITS and busy_tasks(state):
+                    waits += 1
+                    ended = await wait_until_idle(state)
+                    prompt = ("These tasks were still running when you stopped and have now ended: "
+                              + ", ".join(f"{t.task_id} ({t.status})" for t in ended)
+                              + ". Check view_board and continue until finish is accepted."
+                              + (prompts.user_messages(state.take_messages()) if state.inbox else ""))
                     continue
                 pending = [f"{t.task_id} ({t.status})" for t in state.unfinished()]
                 state.log("nudge", round=round_no + 1, pending=pending)
@@ -138,6 +152,7 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
                     + "Check view_board, fix what failed, and continue until finish is accepted."
                     + (prompts.user_messages(state.take_messages()) if state.inbox else "")
                 )
+                round_no += 1
 
         if state.final_result is None:
             state.final_result = "Run ended without an accepted finish. See board.json and log.jsonl."
@@ -155,6 +170,23 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
         state.log("run_failed", **state.error)
     _save(state)
     return state
+
+
+TOOL_TIMEOUT_MS = 2 * 60 * 60 * 1000   # 2 hours: a parallel batch of worker attempts can be long
+MAX_WAITS = 50                         # waits for busy workers per run (each one ends when they do)
+BUSY = ("running", "checking", "retrying")
+
+
+def busy_tasks(state: RunState) -> list:
+    return [t for t in state.board.values() if t.status in BUSY]
+
+
+async def wait_until_idle(state: RunState, every: float = 1.0) -> list:
+    """Wait until no task is running or being checked; return the tasks that were busy."""
+    watched = busy_tasks(state)
+    while busy_tasks(state) and not state.budget_problem():
+        await asyncio.sleep(every)
+    return watched
 
 
 def _save(state: RunState) -> None:

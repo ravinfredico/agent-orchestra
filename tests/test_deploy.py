@@ -50,3 +50,9 @@ def test_tunnel_points_at_the_local_app():
 def test_scripts_install_the_studio_extras():
     for f in ("setup-ubuntu.sh", "update.sh"):
         assert "-r requirements-studio.txt" in (DEPLOY / f).read_text()
+
+
+def test_setup_installs_the_shell_sandbox():
+    # Claude Code's sandbox needs bubblewrap and socat; without them Shell runs unsandboxed (live check 2026-12-01)
+    s = (DEPLOY / "setup-ubuntu.sh").read_text()
+    assert "bubblewrap" in s and "socat" in s

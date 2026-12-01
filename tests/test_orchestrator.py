@@ -145,3 +145,65 @@ def test_pick_demo_matches_the_task():
     from orchestra.fake import demo_build_script, pick_demo
     assert pick_demo("Build a Python CLI todo app with pytest tests")[1] is demo_build_script
     assert pick_demo("Research the top 5 Indonesian e-wallets")[1] is demo_script
+
+
+def test_waits_for_a_worker_still_running_after_the_turn_ends(tmp_path):
+    """Live bug 2026-12-01: assign_task ran past the CLI's tool time limit, the orchestrator's turn ended,
+    and the engine nudged 4 times and gave up while the worker was still working."""
+    from claude_agent_sdk import AssistantMessage, ResultMessage, TextBlock
+    s = create_run("Analyze the video", Config(budget=Budget(max_nudges=1)), tmp_path)
+    runner = FakeRunner({"[slow]": FakeTask()}, delay=0.4)
+    prompts_seen = []
+
+    class Client:
+        def __init__(self, options):
+            self.options, self.n = options, 0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def query(self, prompt):
+            self.n += 1
+            prompts_seen.append(prompt)
+
+        async def receive_response(self):
+            tools = s.tools
+            if self.n == 1:
+                await tools.create_agent({"name": "analyst", "role": "Analyzes", "system_prompt": "You analyze.",
+                                          "tools": ["files.read"], "tier": "haiku", "tier_reason": "reading"})
+                # the tool call "times out": the worker keeps going in the background, the turn ends
+                asyncio.get_running_loop().create_task(tools.assign_task(
+                    {"agent": "analyst", "task_id": "analyze-1", "title": "Analyze", "task": "[slow] analyze it",
+                     "done_when": "analysis.md exists"}))
+                await asyncio.sleep(0.05)
+                yield AssistantMessage(content=[TextBlock(text="It timed out; the task is still running.")], model="fake")
+            elif "have now ended" in prompts_seen[-1]:
+                await tools.finish({"result": "analysis.md written"})
+            yield ResultMessage(subtype="success", duration_ms=1, duration_api_ms=1, is_error=False,
+                                num_turns=1, session_id="x", total_cost_usd=0.01 * self.n)
+
+    asyncio.run(execute_run(s, runner=runner, client_factory=Client))
+    assert s.status == "finished" and "nudge" not in types(s)
+    assert "analyze-1 (done)" in prompts_seen[1]
+
+
+def test_orchestrator_tool_calls_get_a_long_time_limit(tmp_path):
+    from orchestra.orchestrator import TOOL_TIMEOUT_MS
+    s = create_run("x", Config(budget=Budget(max_nudges=0)), tmp_path)
+    seen = {}
+
+    def factory(options):
+        seen["env"] = options.env
+        return fake_client_factory(lambda tools: _nothing(), {"state": s})(options)
+
+    asyncio.run(execute_run(s, runner=FakeRunner({}), client_factory=factory))
+    assert seen["env"]["MCP_TOOL_TIMEOUT"] == str(TOOL_TIMEOUT_MS) and TOOL_TIMEOUT_MS >= 3_600_000
+    assert seen["env"]["ENABLE_CLAUDEAI_MCP_SERVERS"] == "false"
+
+
+async def _nothing():
+    if False:
+        yield ""
