@@ -103,6 +103,31 @@ export interface StudioItem {
   id: string; run_id: string; name: string; title: string; caption: string; hashtags: string[]
   video: string | null; script: string | null; created: number; posted_at: number | null
 }
+/** M11 studio (standalone pipeline): docs/ARCHITECTURE.md, Studio API. */
+export interface StudioVideo {
+  id: string; job_id: string; name: string; title: string; caption: string; hashtags: string[]
+  voice: string; seconds: number | null; style: string; video: boolean; created: number; posted_at: number | null; error: string
+}
+export interface StudioJob {
+  id: string; topic: string; count: number; style: string
+  status: 'queued' | 'running' | 'done' | 'failed' | 'stopped' | 'interrupted'
+  step: '' | 'scripts' | 'voice' | 'render' | 'cards'
+  created: number; finished: number | null; cost_usd: number; error: string; trigger: string
+  progress: { scripts: number; voiced: number; rendered: number; total: number }
+}
+export interface StudioStyle {
+  id: string; name: string; builtin: boolean
+  status: 'ready' | 'empty' | 'waiting' | 'queued' | 'learning' | 'failed'
+  error?: string | null; cost_usd?: number | null
+  examples: { id: string; status: string; error: string; seconds: number | null }[]
+  guide?: string
+}
+export interface StudioSlot { days: number[]; time: string; count: number; topic: string; style: string }
+export interface StudioStats { ready: number; posted_week: number; made_week: number; seconds_week: number; days: { day: string; date: string; count: number }[] }
+export interface StudioHome {
+  stats: StudioStats; jobs: StudioJob[]; videos: StudioVideo[]; styles: StudioStyle[]
+  schedule: { tz: string; slots: StudioSlot[] }; busy: string | null
+}
 /** POST /api/teams/propose: a team to review, edit and save. Nothing is saved yet. */
 export interface Proposal {
   team: Omit<TeamInput, 'options' | 'memory'>
@@ -129,6 +154,7 @@ export interface RoomItem {
 export const AUTH_EVENT = 'chacha:auth-required'
 export const RUNS_CHANGED = 'chacha:runs-changed'
 export const TEAMS_CHANGED = 'chacha:teams-changed'
+export const STUDIO_CHANGED = 'chacha:studio-changed'
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
@@ -181,6 +207,21 @@ export const api = {
   eventsUrl: (id: string) => `/api/runs/${id}/events`,
   steer: (id: string, text: string) => request(`/api/runs/${id}/messages`, { method: 'POST', body: JSON.stringify({ text }) }),
   teams: () => request<Team[]>('/api/teams'),
+  studioHome: () => request<StudioHome>('/api/studio'),
+  makeVideos: (topic: string, count: number, style: string) => request<StudioJob>('/api/studio/jobs', { method: 'POST', body: JSON.stringify({ topic, count, style }) }),
+  stopJob: (id: string) => request<StudioJob>(`/api/studio/jobs/${id}/stop`, { method: 'POST' }),
+  retryJob: (id: string) => request<StudioJob>(`/api/studio/jobs/${id}/retry`, { method: 'POST' }),
+  studioPosted: (jobId: string, name: string, posted: boolean) =>
+    request<StudioVideo>(`/api/studio/videos/${jobId}/${encodeURIComponent(name)}/posted`, { method: 'POST', body: JSON.stringify({ posted }) }),
+  studioStyle: (id: string) => request<StudioStyle>(`/api/studio/styles/${id}`),
+  newStyle: (name: string) => request<StudioStyle>('/api/studio/styles', { method: 'POST', body: JSON.stringify({ name }) }),
+  uploadExample: (id: string, file: File) =>
+    request<StudioStyle>(`/api/studio/styles/${id}/examples`, { method: 'POST', body: file, headers: { 'Content-Type': 'application/octet-stream', 'X-Filename': file.name } }),
+  exampleFromLink: (id: string, url: string) => request<StudioStyle>(`/api/studio/styles/${id}/link`, { method: 'POST', body: JSON.stringify({ url }) }),
+  removeExample: (id: string, ex: string) => request<StudioStyle>(`/api/studio/styles/${id}/examples/${ex}`, { method: 'DELETE' }),
+  learnStyle: (id: string) => request<StudioStyle>(`/api/studio/styles/${id}/learn`, { method: 'POST' }),
+  saveGuide: (id: string, text: string) => request<StudioStyle>(`/api/studio/styles/${id}/guide`, { method: 'PUT', body: JSON.stringify({ text }) }),
+  saveSchedule: (tz: string, slots: StudioSlot[]) => request<{ tz: string; slots: StudioSlot[] }>('/api/studio/schedule', { method: 'PUT', body: JSON.stringify({ tz, slots }) }),
   studio: (id: string) => request<{ items: StudioItem[] }>(`/api/teams/${id}/studio`),
   markPosted: (id: string, runId: string, name: string, posted: boolean) =>
     request<StudioItem>(`/api/teams/${id}/studio/${runId}/${encodeURIComponent(name)}/posted`, { method: 'POST', body: JSON.stringify({ posted }) }),

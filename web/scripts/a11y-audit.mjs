@@ -111,6 +111,9 @@ for (const theme of ['dark', 'light']) for (const [w, h] of [[1440, 900], [390, 
     body: JSON.stringify({ name: `A11y videos ${theme} ${w}`, goal: 'TikTok videos', members: [] }) })).json()
   await page.goto(`${BASE}/teams/${tt.id}/studio`); await page.waitForSelector('.studio-empty')
   await check(page, `${tag} studio (empty)`)
+  await page.goto(`${BASE}/studio`); await page.waitForSelector('.make-box')
+  await page.waitForTimeout(400)
+  await check(page, `${tag} studio dashboard`)
   await ctx.close()
 }
 await browser.close()

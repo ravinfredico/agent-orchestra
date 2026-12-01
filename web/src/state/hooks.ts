@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, RUNS_CHANGED, TEAMS_CHANGED, type Health, type RoomItem, type RunSummary, type Team } from '../api'
+import { api, RUNS_CHANGED, TEAMS_CHANGED, type Health, type RoomItem, type RunSummary, type Team, STUDIO_CHANGED } from '../api'
 import { emptyRun, reduce, TERMINAL } from './reducer'
 import type { RunEvent, RunView } from './types'
 
@@ -78,6 +78,19 @@ export function useTeams() {
     return () => { window.removeEventListener(TEAMS_CHANGED, load); window.clearInterval(t) }
   }, [load])
   return teams
+}
+
+/** Videos ready to post in the M11 studio, for the sidebar. */
+export function useStudioReady() {
+  const [ready, setReady] = useState<number | null>(null)
+  const load = useCallback(() => { api.studioHome().then((h) => setReady(h.stats.ready)).catch(() => {}) }, [])
+  useEffect(() => {
+    load()
+    window.addEventListener(STUDIO_CHANGED, load)
+    const t = window.setInterval(load, 30000)
+    return () => { window.removeEventListener(STUDIO_CHANGED, load); window.clearInterval(t) }
+  }, [load])
+  return ready
 }
 
 /** A team and its room. Polls while the page is open: faster while a run is going. */

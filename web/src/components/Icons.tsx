@@ -17,3 +17,4 @@ export const Team = ({ s = 18 }) => <svg width={s} height={s} viewBox="0 0 24 24
 export const Book = ({ s = 15 }) => <svg width={s} height={s} viewBox="0 0 24 24" strokeWidth="1.8" {...base}><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z" /><path d="M4 21V5M9 7h6" /></svg>
 export const Close = ({ s = 18 }) => <svg width={s} height={s} viewBox="0 0 24 24" strokeWidth="2" {...base}><path d="M6 6l12 12M18 6L6 18" /></svg>
 export const Lock = ({ s = 11 }) => <svg width={s} height={s} viewBox="0 0 24 24" strokeWidth="2.2" {...base}><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
+export const Phone = ({ s = 16 }) => <svg width={s} height={s} viewBox="0 0 24 24" strokeWidth="1.8" {...base}><rect x="6" y="2.5" width="12" height="19" rx="3" /><path d="M10.5 9.5v5l4-2.5z" fill="currentColor" /></svg>

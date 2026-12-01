@@ -147,8 +147,9 @@ def list_voices(language: str = "en") -> list[dict]:
 
 # ---- render (ffmpeg) ------------------------------------------------------------------------------
 
+# Alignment uses the old SSA numbers: 10 = middle centre (5 would be top left).
 CAPTION_STYLE = ("FontName=DejaVu Sans,FontSize=16,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
-                 "BorderStyle=1,Outline=3,Shadow=0,Alignment=5,MarginV=0")
+                 "BorderStyle=1,Outline=3,Shadow=0,Alignment=10,MarginV=0")
 
 
 def ffmpeg_args(audio: str, out: str, captions: str = "", background: str = "", color: str = "#111111",

@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { dayGroup, STATUS_DOT } from '../format'
-import { useHealth, useRuns, useTeams, useTheme } from '../state/hooks'
+import { useHealth, useRuns, useStudioReady, useTeams, useTheme } from '../state/hooks'
 import { ORCHESTRATOR_COLOR } from '../state/reducer'
 import { Character } from './Character'
-import { Menu, Moon, Plus, Sun } from './Icons'
+import { Menu, Moon, Plus, Phone, Sun } from './Icons'
 
 const DrawerCtx = createContext<{ open: () => void }>({ open: () => {} })
 export const useSidebarDrawer = () => useContext(DrawerCtx)
@@ -20,6 +20,7 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
   const health = useHealth()
   const [theme, toggle] = useTheme()
   const teams = useTeams()
+  const studioReady = useStudioReady()
   const { runId, teamId } = useParams()
   const loc = useLocation()
   const today = runs.filter((r) => dayGroup(r.created_at) === 'Today').slice(0, 8)
@@ -46,6 +47,11 @@ function Sidebar({ open, onNavigate }: { open: boolean; onNavigate: () => void }
         <Plus s={16} />New run
       </NavLink>
       <div className="sb-list">
+        <NavLink to="/studio" onClick={onNavigate} className="sb-item sb-studio" aria-current={loc.pathname === '/studio' ? 'page' : undefined}>
+          <Phone s={16} />
+          <span>Studio</span>
+          <span className="sb-meta">{studioReady ? `${studioReady} ready` : ''}</span>
+        </NavLink>
         <span className="sb-label">Teams</span>
         {teams.map((t) => (
           <Link key={t.id} to={`/teams/${t.id}`} onClick={onNavigate} className="sb-item" aria-current={teamId === t.id ? 'page' : undefined}>
