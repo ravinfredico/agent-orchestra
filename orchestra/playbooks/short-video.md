@@ -39,6 +39,7 @@ when: Make short vertical videos end to end: trends, scripts, voiceover, render,
   proves the file is a real video. Leave hooks, tone and quality to the model checker.
 
 ## Pitfalls
+- To wait for a background command, wait on its PID (`wait $PID`, or `while kill -0 $PID`), never `pgrep -f "<words>"`: it matches the waiting loop's own command line and never ends.
 - Rendering needs network for npm. Shell runs sandboxed: the run's allowed domains must include
   `registry.npmjs.org` (and `fonts.googleapis.com` if the template uses Google Fonts).
 - Prefer `video` for voice and render: it is free. ElevenLabs uses the user's credits: one voiceover
@@ -46,5 +47,6 @@ when: Make short vertical videos end to end: trends, scripts, voiceover, render,
 - Edge voices are an unofficial free service: if `voiceover` returns an error twice, stop and report
   it instead of retrying.
 - Render one video at a time: the host may have only 2 GB of RAM.
+- 3D cartoon shorts (Remotion + Three.js, flat 2D characters in 3D sets): render stills first and check them, then the full video with `--gl=swangle` when there is no GPU. A 47 s, 9-shot video rendered in about 10 minutes on CPU.
 - Never reuse other creators' audio files unless the trend allows it.
 - Without a TikTok token there are no stats: use the team memory (what the user said worked) instead.

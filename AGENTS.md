@@ -153,6 +153,7 @@ These files are meant to get better over time.
 - In server tests, read run events with `read_events(run_dir)`: `/api/runs/{id}/events` is an SSE
   stream, and the team room shows only final task outcomes, not failed tries.
 - The orchestrator's tool calls can outlive the CLI's tool time limit: keep `MCP_TOOL_TIMEOUT` raised and wait for busy workers before nudging.
+- Agents get a 32 MB message buffer (`runner.MAX_BUFFER`); the SDK's 1 MB default crashes on big images or logs.
 - Shell's sandbox needs `bubblewrap` and `socat` installed, or Claude Code runs commands unsandboxed (it only warns).
 - Keep `studio/` free of `orchestra` and `server` imports (a test checks it); the host passes `ask`.
 - ffmpeg `force_style` uses old SSA alignment numbers: 10 is middle centre, 5 is top left.

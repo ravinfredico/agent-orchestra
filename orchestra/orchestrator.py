@@ -26,7 +26,7 @@ from .connectors import discover as discover_connectors
 from .catalog import Catalog, load_catalog, with_connectors
 from .config import Config
 from .playbooks import summary_lines
-from .runner import run_agent as default_runner
+from .runner import MAX_BUFFER, run_agent as default_runner
 from .state import RunState, make_run_id
 from .tools import MCP_TOOL_NAMES, SERVER_NAME, OrchestraTools
 
@@ -98,6 +98,7 @@ async def execute_run(state: RunState, *, runner=default_runner, catalog: Catalo
         # your claude.ai connectors are for workers that were given them. assign_task waits for a whole
         # worker attempt, which can take many minutes: lift the CLI's tool-call time limit for it.
         env={**DISABLE_ENV, "MCP_TOOL_TIMEOUT": str(TOOL_TIMEOUT_MS)},
+        max_buffer_size=MAX_BUFFER,
     )
 
     try:

@@ -13,6 +13,7 @@ when: Anything that doesn't fit another playbook. Plan it from scratch.
 - "<file> exists and contains <concrete things a reader can count or find>"
 
 ## Pitfalls
+- To wait for a background command, wait on its PID (`wait $PID`, or `while kill -0 $PID`), never `pgrep -f "<words>"`: it matches the waiting loop's own command line and never ends.
 - If a done_when can't be checked by reading files (or running a command with shell), rewrite it
   until it can.
 - If a task fails twice for the same reason, change the approach (tools, agent, split), not just

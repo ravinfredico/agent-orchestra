@@ -24,6 +24,9 @@ class AgentResult:
     error: str = ""
 
 
+MAX_BUFFER = 32 * 1024 * 1024   # bytes per CLI message
+
+
 async def run_agent(
     *,
     prompt: str,
@@ -61,6 +64,8 @@ async def run_agent(
         permission_mode="default" if can_use_tool else "dontAsk",
         max_turns=max_turns,
         setting_sources=[],                               # ignore local Claude Code settings/CLAUDE.md
+        # one message can carry a big image or log; the SDK's 1 MB default crashed a live video worker
+        max_buffer_size=MAX_BUFFER,
     )
     if mcp_servers:
         options.mcp_servers = mcp_servers

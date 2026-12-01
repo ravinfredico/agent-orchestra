@@ -207,3 +207,28 @@ def test_orchestrator_tool_calls_get_a_long_time_limit(tmp_path):
 async def _nothing():
     if False:
         yield ""
+
+
+def test_agents_get_a_big_message_buffer(tmp_path, monkeypatch):
+    """Live bug 2026-12-01: a video worker crashed on a CLI message over the SDK's 1 MB default."""
+    import orchestra.runner as runner_mod
+    seen = {}
+
+    async def fake_query(prompt, options):
+        seen["buf"] = options.max_buffer_size
+        if False:
+            yield None
+
+    monkeypatch.setattr(runner_mod, "query", fake_query)
+    asyncio.run(runner_mod.run_agent(prompt="p", system_prompt="s", tools=[], model="haiku", cwd=tmp_path, max_turns=1))
+    assert seen["buf"] == runner_mod.MAX_BUFFER >= 16 * 1024 * 1024
+
+    s = create_run("x", Config(budget=Budget(max_nudges=0)), tmp_path / "r")
+    opts = {}
+
+    def factory(options):
+        opts["buf"] = options.max_buffer_size
+        return fake_client_factory(lambda tools: _nothing(), {"state": s})(options)
+
+    asyncio.run(execute_run(s, runner=FakeRunner({}), client_factory=factory))
+    assert opts["buf"] == runner_mod.MAX_BUFFER

@@ -117,6 +117,7 @@ Small leftover seen: the room shows the final answer twice (the orchestrator's l
 | Free voice + render (`video` tool) | Passed: real Edge voice, 6 s 1080x1920 mp4. |
 | Studio: learn a style from one example | Passed, $0.002 (haiku read 6 frames and wrote an accurate guide). |
 | Real team run: analyse a 6-min TikTok tutorial and plan how ChaCha would copy it | First try gave up after 100 s: `assign_task` ran past the CLI's tool time limit and the engine nudged out while the worker was busy. Fixed (`MCP_TOOL_TIMEOUT` 2 h, wait for busy workers) and passed on the rerun: 2 agents, the checker caught a wrong scene-cut count, $0.62, 5 min. Also found Shell ran unsandboxed (no bubblewrap/socat); the setup script now installs them. |
+| Real team run: make one 3D cartoon Short (Remotion + Three.js), agents design their own cast and sets | Passed, $0.50, 32 min: "The Dancing Plague of 1518", 47 s, 9 shots, free voice. Found: a CLI message over the SDK's 1 MB buffer crashed a worker (fixed: 32 MB buffer); a worker's `pgrep -f` wait loop matched itself and hung until stopped by hand (playbook pitfall added). The orchestrator replaced failed tasks and finished. |
 | Studio: 1-video job, POV style, Indonesian topic | Passed, $0.015: Indonesian script, picked `id-ID-ArdiNeural`, 27 s mp4. Fixed: real mode had no runner (now falls back to `run_agent`). |
 
 ## What's missing (as of 2026-12-01)
