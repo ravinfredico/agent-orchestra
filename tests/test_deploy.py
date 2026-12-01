@@ -9,7 +9,7 @@ DEPLOY = Path(__file__).resolve().parents[1] / "deploy"
 def test_service_listens_on_loopback_only_and_not_as_root():
     unit = (DEPLOY / "chacha-pa.service").read_text()
     exec_line = next(ln for ln in unit.splitlines() if ln.startswith("ExecStart="))
-    assert "--host 127.0.0.1" in exec_line and "--fake" not in exec_line
+    assert "--host __HOST__" in exec_line and "--fake" not in exec_line
     assert "User=__USER__" in unit and "User=root" not in unit
     assert "ANTHROPIC_API_KEY" not in unit   # plan login unless the user sets it in .env
 
@@ -19,6 +19,21 @@ def test_setup_script_never_signs_in_or_sets_keys():
     assert "ANTHROPIC_API_KEY=" not in s.replace("'^ANTHROPIC_API_KEY=.'", "")
     assert "claude login" not in s and "setup-token" not in s
     assert "ufw --force enable" in s and "ufw allow OpenSSH" in s and "8000/tcp" not in s
+    assert "ufw deny" not in s and "ufw delete" not in s and "ufw reset" not in s   # never closes 80/443
+
+
+def test_app_host_defaults_to_loopback_and_docker_rule_is_narrow():
+    s = (DEPLOY / "setup-ubuntu.sh").read_text()
+    assert 'APP_HOST="${APP_HOST:-127.0.0.1}"' in s
+    assert 's|__HOST__|$APP_HOST|g' in s
+    assert "ufw allow from 172.16.0.0/12 to any port 8000 proto tcp" in s
+    rule = next(ln for ln in s.splitlines() if "port 8000" in ln and "ufw allow" in ln)
+    assert "Anywhere" not in rule and "0.0.0.0" not in rule
+
+
+def test_cloudflared_can_be_skipped():
+    s = (DEPLOY / "setup-ubuntu.sh").read_text()
+    assert 'TUNNEL="${TUNNEL:-cloudflared}"' in s and '[ "$TUNNEL" = none ]' in s
     assert "ffmpeg" in s and "swapfile" in s
 
 

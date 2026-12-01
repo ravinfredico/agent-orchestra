@@ -20,8 +20,10 @@ sign-in and every run will fail.
 
 ## 2. Tencent Cloud firewall
 Lighthouse: instance → **Firewall**. CVM: the instance's **security group**.
-- Keep only **TCP 22** (SSH) open. Remove 80, 443, 3389 and 8000 if they are open.
-- You don't need any web port: Cloudflare Tunnel connects outwards.
+- **Cloudflare Tunnel path:** keep only **TCP 22** (SSH) open. Remove 80, 443, 3389 and 8000 if
+  they are open. You don't need any web port: the tunnel connects outwards.
+- **Server that already hosts websites** (Caddy, Nginx): keep 22, 80, 443 (and UDP 443) open. Never
+  open 8000. See "Caddy instead of Cloudflare" below.
 - Prefer SSH keys over passwords (console → SSH keys, bind to the instance).
 
 ## 3. Run the setup script
@@ -35,7 +37,9 @@ sudo bash /tmp/chacha/deploy/setup-ubuntu.sh
 It adds 2 GB swap, installs Python, Node 22, ffmpeg and a caption font, creates the `chacha` user,
 clones the app to `/home/chacha/agent-orchestra`, builds the web app, installs Claude Code,
 writes `.env` with a random `APP_TOKEN`, installs the `chacha-pa` service (127.0.0.1:8000 only),
-turns on the firewall (SSH only) and installs `cloudflared`. Safe to run again.
+turns on the firewall (SSH, plus 80/443 if a web server already uses them; it never closes them) and
+installs `cloudflared`. Safe to run again. Options: `TUNNEL=none` skips cloudflared; `APP_HOST=172.17.0.1`
+makes the app listen on the Docker bridge only (for Caddy in Docker, below).
 
 ## 4. Sign in to Claude (once)
 ```bash
@@ -78,6 +82,46 @@ You need a domain on Cloudflare (free plan is fine).
    secret).
 5. Open `https://chacha.<your-domain>`, pass Cloudflare's email code, then type your `APP_TOKEN` once.
 
+## 6b. Caddy instead of Cloudflare (a server that already runs Caddy in Docker)
+For a VPS that already serves websites with Caddy in Docker Compose (tested on the portfolio server,
+2026-12-01). No Cloudflare, no Tailscale: Caddy adds HTTPS and a password in front of the app.
+1. Run the setup with the Caddy options:
+   ```bash
+   sudo TUNNEL=none APP_HOST=172.17.0.1 bash /tmp/chacha/deploy/setup-ubuntu.sh
+   ```
+   The app then listens only on `172.17.0.1:8000` (the docker0 address). ufw allows port 8000 only
+   from Docker networks (`172.16.0.0/12`). Keep 8000 closed in the cloud firewall.
+2. In the Caddy service of `docker-compose.yml`, add:
+   ```yaml
+   extra_hosts:
+     - "host.docker.internal:host-gateway"
+   environment:
+     CHACHA_AUTH_HASH: ${CHACHA_AUTH_HASH:-}
+   ```
+3. Make a password hash (you type the password; it is never shown):
+   `docker compose exec caddy caddy hash-password`. Put the hash in the compose `.env` as
+   `CHACHA_AUTH_HASH='...'` (single quotes: bcrypt hashes contain `$`).
+4. Add a site file such as `sites/chacha.caddy`:
+   ```
+   chacha.example.com {
+   	basic_auth {
+   		you {$CHACHA_AUTH_HASH:$2a$14$invalid-placeholder-locks-everyone-out}
+   	}
+   	reverse_proxy host.docker.internal:8000 {
+   		flush_interval -1
+   	}
+   }
+   ```
+   `flush_interval -1` keeps the live view streaming. If the hash is missing, the placeholder
+   matches no password, so the site stays locked and Caddy still starts. If the app is off, Caddy
+   shows a 502 for this name only; other sites keep working.
+5. `docker compose up -d caddy` (after compose changes) or `docker compose restart caddy` (after
+   Caddyfile or site changes). Add an A record for the name. Open it, type the password, then
+   `APP_TOKEN` once.
+6. Webhooks: leave `/api/hooks/*` out of `basic_auth` only if a team uses them (the hook URL holds
+   its own secret).
+7. Check: `curl -m 5 http://<server-ip>:8000` from your laptop must fail.
+
 ## 7. Settings for a 2 GB server
 - In Options, use the **Cheap** preset and **tasks at once: 1 or 2**. Each agent is a Claude Code
   process (about 200 to 300 MB).
@@ -97,7 +141,9 @@ A restart marks running runs "interrupted"; Continue picks them up.
 |---|---|
 | Runs fail with a sign-in error | `sudo -iu chacha claude`, then `/login` again. |
 | "Refusing to listen ... without APP_TOKEN" | Keep `--host 127.0.0.1` in the service, or set `APP_TOKEN`. |
-| Live view stops updating | Check the tunnel: `sudo systemctl status cloudflared`. |
+| Live view stops updating | Check the tunnel: `sudo systemctl status cloudflared`. Behind Caddy: `flush_interval -1` in the site. |
+| Caddy shows 502 | The app is off or not on the Docker bridge: `systemctl status chacha-pa`, and `APP_HOST` in the service. |
+| Turn it off for a while | `sudo systemctl disable --now chacha-pa` (frees RAM, stops plan usage). Back on: `sudo systemctl enable --now chacha-pa`. |
 | Out of memory, runs killed | Lower "tasks at once" to 1; check `free -h` shows swap. |
 | `video` tool shows "install ffmpeg" | `sudo apt install ffmpeg`, then restart the app. |
 | Voiceover errors | The free Edge voice service is unofficial and can change; update with `.venv/bin/pip install -U edge-tts`. |

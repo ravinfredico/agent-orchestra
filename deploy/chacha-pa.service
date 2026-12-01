@@ -1,8 +1,8 @@
-# ChaCha PA as a systemd service. deploy/setup-ubuntu.sh fills in __USER__ and __DIR__.
+# ChaCha PA as a systemd service. deploy/setup-ubuntu.sh fills in __USER__, __DIR__ and __HOST__.
 # Logs: journalctl -u chacha-pa -f
 [Unit]
 Description=ChaCha PA (agent teams web app)
-After=network-online.target
+After=network-online.target docker.service
 Wants=network-online.target
 
 [Service]
@@ -12,8 +12,9 @@ WorkingDirectory=__DIR__
 # Claude Code's native installer puts `claude` in ~/.local/bin
 Environment=PATH=/home/__USER__/.local/bin:__DIR__/.venv/bin:/usr/local/bin:/usr/bin:/bin
 Environment=PYTHONUNBUFFERED=1
-# The app reads .env itself; 127.0.0.1 only: Cloudflare Tunnel is the way in
-ExecStart=__DIR__/.venv/bin/python -m server --host 127.0.0.1 --port 8000
+# The app reads .env itself. 127.0.0.1 for Cloudflare Tunnel; the docker0 address (172.17.0.1) when
+# Caddy runs in Docker. docker0 only exists once Docker is up, so it waits for docker.service and retries.
+ExecStart=__DIR__/.venv/bin/python -m server --host __HOST__ --port 8000
 Restart=on-failure
 RestartSec=5
 # A 2 GB VPS: slow down (swap) before the kernel kills anything
