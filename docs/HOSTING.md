@@ -125,7 +125,7 @@ For a VPS that already serves websites with Caddy in Docker Compose (tested on t
 ## 7. Settings for a 2 GB server
 - In Options, use the **Cheap** preset and **tasks at once: 1 or 2**. Each agent is a Claude Code
   process (about 200 to 300 MB).
-- Videos: give the TikTok team the free **`video`** tool (Edge voices + ffmpeg). Remotion needs Shell
+- Videos: use **Studio** in the sidebar (free voice + ffmpeg, one cheap Claude call per batch), or give a team the free **`video`** tool. Remotion needs Shell
   and about 4 GB, so leave it off.
 - Push notifications: set `NTFY_TOPIC` and `PUBLIC_URL=https://chacha.<your-domain>` in `.env`, then
   `sudo systemctl restart chacha-pa`.

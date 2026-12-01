@@ -23,6 +23,8 @@ Rule for every task: `python -m pytest tests -q` passes before the commit, and t
 | M8 Teams and schedules | Done offline 2026-11-27: 8.1 to 8.3 plus steering (`tests/test_m8.py`, Vitest, a11y). 8.4 skipped: no daily cap (your decision). Canvas sheet `M8-Teams`. |
 | M9 Team builder | 9.1 and 9.4 done offline 2026-11-27 (`tests/test_m9.py`, `web/src/components/builder.test.tsx`, a11y). Canvas sheet `M9-Builder`. 9.3 stocks demo done too. A live proposal passed 2026-11-28. 9.2b dropped (no TikTok token; posting by hand). |
 | M10 Video studio | Done offline 2026-11-28: studio page, API, TikTok team and playbook save to the studio (`tests/test_m8.py`, `tests/test_m9.py`, `studio.test.tsx`, a11y). Canvas sheet `M10-Studio`. |
+| VPS hosting (A1) | Built 2026-12-01: `deploy/` (setup script, service, tunnel or Caddy) and `docs/HOSTING.md` (`tests/test_deploy.py`). Not yet run on the real VPS. |
+| M11 Studio | Done 2026-12-01: `studio/` package, `server/studio_api.py`, `/studio` page (`tests/test_studio_pkg.py`, `tests/test_studio_api.py`, `studio-dashboard.test.tsx`, a11y). Canvas sheet `M11-Studio-Dashboard`. Live: style learning ($0.002) and a 1-video job ($0.015) passed. |
 | Live checks | 2026-11-28 from a cloud session: Cheap run, real team proposal, team run with steering passed. Two fixes (see HANDOVER). Connectors still to check. |
 
 ## M1: Engine events and capabilities

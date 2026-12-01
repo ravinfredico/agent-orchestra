@@ -128,6 +128,15 @@ All JSON. All routes need auth when a token is configured (section 13).
 | `GET /api/teams/{id}/studio` | | `{items: [{id, run_id, name, title, caption, hashtags, video, script, created, posted_at}]}` newest first (M10) |
 | `POST /api/teams/{id}/studio/{run_id}/{name}/posted` | `{posted}` | the item; `404` unknown video |
 | `GET /api/teams/{id}/studio/{run_id}/{name}.mp4` | | the video (no 2 MB limit), `404` if not rendered |
+| `GET /api/studio` | | M11: `{stats, jobs (10 newest), videos, styles, schedule, busy}` |
+| `POST /api/studio/jobs` | `{topic, count (1-6), style}` | `201` job, queued; `400` no topic, unknown style or a style without a guide |
+| `POST /api/studio/jobs/{id}/stop` · `/retry` | | the job; retry only for failed, stopped or interrupted (`409`) and redoes only what is missing |
+| `POST /api/studio/videos/{job}/{name}/posted` · `GET .../{name}.mp4` | `{posted}` | the video item / the file; `404` unknown |
+| `GET/POST /api/studio/styles[/{id}]` | `POST`: `{name}` | a style with `guide`, `examples`, `status` |
+| `POST /api/studio/styles/{id}/examples` | raw video body, `X-Filename` | the style; up to 3 examples, 150 MB each (`413`) |
+| `POST /api/studio/styles/{id}/link` | `{url}` | the style; tiktok.com links only, `422` when TikTok blocks the download |
+| `POST /api/studio/styles/{id}/learn` · `PUT .../guide` · `DELETE .../examples/{ex}` | `PUT`: `{text}` | the style |
+| `PUT /api/studio/schedule` | `{tz, slots: [{days 0-6, time HH:MM, count, topic, style}]}` | the schedule; `400` bad zone, days or time |
 | `GET /api/teams/{id}/room` | query `limit` (200) | `{items: [RoomItem], active_run}` |
 | `POST /api/teams/{id}/messages` | `{text}` | `202 {run_id, steered}`: starts a run, or steers the running one |
 | `POST /api/hooks/{team_id}/{secret}` | any body (64 KB max) | `202 {run_id}`. No login: the secret in the URL is the key. `404` if wrong or the hook is off |
@@ -270,6 +279,10 @@ The orchestrator can only give agents tools from the catalog. `tools.catalog.jso
 - **App variables:** `${ORCHESTRA_ROOT}` (this repo) and `${PYTHON}` (the running Python) are filled in
   by the app, so entries can start servers that ship in `mcp_servers/` on any OS.
 - **Video-team entries (2026-11-27):**
+  - `video` (2026-12-01, free, the default): `${PYTHON} ${ORCHESTRA_ROOT}/mcp_servers/video.py`, a thin
+    wrapper over `studio/media.py`: `list_voices`, `voiceover` (Edge TTS, mp3 plus a word-timed .srt),
+    `render_video` (ffmpeg, 1080x1920, burned-in captions). `needs: {bin: [ffmpeg], python: [edge_tts, mcp]}`:
+    a catalog entry can name programs and packages; missing ones show as "install ...".
   - `elevenlabs`: `uvx elevenlabs-mcp` with `ELEVENLABS_API_KEY`; files land in the workspace. Tools
     matching `*call*`, `*agent*`, `*phone*`, `*whatsapp*` are outward (calls and voice agents).
   - `tiktok`: `${PYTHON} ${ORCHESTRA_ROOT}/mcp_servers/tiktok.py` with `TIKTOK_ACCESS_TOKEN`, on TikTok's
@@ -389,6 +402,24 @@ Approval requests show in the room with Approve and Deny (they call the run's ap
 workspace (`# Title`, a `Caption:` line, hashtags). The studio scans the team's runs (newest 200),
 pairs the files by name, and marks posted items from `teams/<id>/studio.json`. Nothing is uploaded:
 the user posts by hand. The `short-video` playbook tells teams this format.
+
+## 9i. Studio pipeline (M11)
+Standalone package `studio/` (no orchestrator imports, so it can become its own app). The host gives it
+one `ask(prompt, system, model, schema, files_dir) -> Answer` function; ChaCha's is `server/studio_api.py`
+`make_ask`, a single `run_agent` call (no tools, or `Read` when it must look at frames).
+- **Job** (`studio/pipeline.py`): one sonnet call writes every script (title, voiceover, caption,
+  hashtags, a voice picked per script from `media.VOICES`, a background colour), then free voice, then
+  ffmpeg renders one at a time, then `videos/<slug>.md` cards. `job.json` is saved after every step;
+  Retry redoes only missing voice or renders. A restart marks running jobs `interrupted`.
+- **Styles** (`studio/styles.py`): 4 built-in guides, or learn one from 1-3 example videos. Each example
+  is measured for free (ffprobe length, ffmpeg scene cuts, 6 frames at 360 px, faster-whisper "tiny"
+  transcript when installed), then one haiku call reads the facts and frames and writes `style.md`.
+  Guides describe structure and pacing; the prompt forbids copying words, audio or footage.
+- **Worker** (`server/studio_api.py`): one queue, one item at a time (jobs and learning), on a thread.
+  Schedule slots are checked every 20 s; a slot with no topic asks for new angles on recent videos.
+  An ntfy push goes out when a job ends (`Notifier.send`).
+- **Data:** `studio-data/` next to `runs/` (not committed): `styles/`, `jobs/`, `posted.json`, `schedule.json`.
+- **Demo mode:** `fake_ask` and `fake_speak` (silent audio, even word timings), real ffmpeg.
 
 ## 9f. Replay page (M6)
 - Source: `web/replay.html` and `web/src/replay/` (`Replay.tsx` player, `clock.ts` pacing and scrub,

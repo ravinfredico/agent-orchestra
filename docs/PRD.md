@@ -299,8 +299,8 @@ Each step of the pipeline uses a catalog tool. Agents still only get tools from 
 | Find trends | trend scout (haiku) | `web` | built in |
 | Read last week's stats | analyst (haiku) | `tiktok` → `list_videos` (views, likes, comments, shares) | built: `mcp_servers/tiktok.py` |
 | Write scripts, captions, hashtags | script writer (sonnet) | `files.read`, `files.write` | built in |
-| Voiceover | voice (haiku) | `elevenlabs` (ElevenLabs MCP: text to speech) | catalog entry, needs `ELEVENLABS_API_KEY` |
-| Render 1080x1920 videos | editor (sonnet) | `shell` + Remotion (`npx remotion render`) | needs Shell on and npm in the sandbox's allowed domains |
+| Voiceover | voice (haiku) | `video` (free Edge voices, word-timed captions); `elevenlabs` optional, paid | built: `studio/media.py` |
+| Render 1080x1920 videos | editor (haiku) | `video` → `render_video` (ffmpeg, no Shell); Remotion optional with Shell and 4 GB | built |
 | Send to TikTok | poster (haiku) | `tiktok` → `upload_draft` (inbox) or `publish_video` | built; every upload asks you first |
 | Learn from results | analyst | `tiktok` → `list_videos`, then team memory | built (memory line per run) |
 
@@ -340,6 +340,10 @@ from ElevenLabs. Each would be one catalog entry; the team builder (F23) lists m
 | F29 | Claude connectors: discover the signed-in account's claude.ai connectors and add them to the catalog with their status (connected, needs sign-in, failed). |
 | F30 | Per-agent connector scoping: an agent sees only its own connectors; reads run freely, everything else needs approval; tools it wasn't given are always denied. |
 | F31 | The team builder (F22) picks connectors for members and lists missing ones as "connect X at claude.ai" setup steps (F23). |
+| F33 | Free voice and render: Edge TTS voices (no key) with word-timed captions, and ffmpeg renders that fit a 2 GB server. ElevenLabs and Remotion stay optional. |
+| F34 | Studio pipeline (M11): from a topic and a style, one Claude call writes N scripts and picks a voice per script; voice, render and cards need no model. Retry redoes only what failed. |
+| F35 | Styles from examples: upload 1-3 videos (or paste a TikTok link, best effort); measured locally, one cheap call writes a guide the user can edit. Copies structure and pacing only. Four built-in styles. |
+| F36 | Studio dashboard and schedule: stats, live jobs, ready and posted videos, styles, and day-and-time slots. Built standalone so it can move to its own app. |
 | F32 | Video studio: videos a team makes are saved with their caption and hashtags; you watch, copy, download and mark them posted. You post by hand; nothing is uploaded (decided 2026-11-28, no TikTok token). |
 
 ### Ways to keep it cheap

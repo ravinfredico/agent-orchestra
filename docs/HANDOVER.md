@@ -1,6 +1,6 @@
 # Handover: ChaCha PA
 
-Last updated: 2026-12-01. Read this first in a new session, then `AGENTS.md`.
+Last updated: 2026-12-01 (M11 studio, hosting, free voice). Read this first in a new session, then `AGENTS.md`.
 
 ## Where things are
 | What | Where |
@@ -13,7 +13,7 @@ Last updated: 2026-12-01. Read this first in a new session, then `AGENTS.md`.
 | Decisions | `docs/PLAN.md` |
 | Plan and progress | `docs/IMPLEMENTATION.md` (Progress table at the top) |
 
-## What's built (tested offline; the first live run on Windows worked, M7 and M8 not yet tried live)
+## What's built (tested offline; live checks below)
 - **Engine (`orchestra/`):**
   - Event log with `seq`, plus listeners.
   - Task titles and short checker reasons.
@@ -65,9 +65,20 @@ Last updated: 2026-12-01. Read this first in a new session, then `AGENTS.md`.
   (caption plus hashtags), Download, Open script, Mark posted / Undo. "Script only" when no mp4. Room
   and Studio tabs show for video teams. `server/studio.py`. The TikTok team and the `short-video`
   playbook save to the studio and never post.
+- **Free video tool (2026-12-01):** catalog id `video` (`mcp_servers/video.py` over `studio/media.py`):
+  Edge TTS voices (free, no key, unofficial service) with word-timed captions, and ffmpeg renders at
+  1080x1920 with captions in the middle. No Shell, no Remotion; fits a 2 GB VPS. ElevenLabs is optional.
+- **M11 Studio (2026-12-01):** `/studio`, "Studio" in the sidebar. Type a topic, pick a count and a style,
+  press Make: one sonnet call writes the scripts and picks a voice per script, then free voice, render and
+  cards. Stats, live jobs (Stop/Retry), videos (copy, download, mark posted), styles learned from 1-3
+  example videos (upload, or a TikTok link as best effort; ffmpeg + local faster-whisper + one haiku
+  call write `style.md`), 4 built-in styles, a day-and-time schedule, an ntfy push when ready. Standalone
+  package `studio/` (no orchestrator imports) so it can become its own app later. Data in `studio-data/`.
+- **VPS hosting (2026-12-01, built, not yet run on the VPS):** `deploy/setup-ubuntu.sh`, `deploy/chacha-pa.service`,
+  `deploy/update.sh`, Cloudflare Tunnel or Caddy, guide in `docs/HOSTING.md` (Tencent Cloud, Ubuntu 24.04, 2 GB).
 - **M6 replay page:** `web/src/replay/`, built with `npm run build:replay`, published by
   `.github/workflows/replay-pages.yml` once Pages is turned on (Settings → Pages → Source: GitHub Actions).
-- **Tests:** 148 pytest (`python -m pytest tests -q`), 46 Vitest (`cd web && npm test`), type-checked
+- **Tests:** 192 pytest (`python -m pytest tests -q`), 51 Vitest (`cd web && npm test`), type-checked
   (`npx tsc -b`), and an axe + keyboard audit (`cd web && npm run a11y`).
 
 ## How to run
@@ -100,20 +111,27 @@ The `claude` CLI in the cloud container is signed in, so live runs work there (`
 Small leftover seen: the room shows the final answer twice (the orchestrator's last message and the
 `finished` result).
 
-## What's missing (as of 2026-11-28)
+## Live checks (2026-12-01, cloud session, about $0.02)
+| Check | Result |
+|---|---|
+| Free voice + render (`video` tool) | Passed: real Edge voice, 6 s 1080x1920 mp4. |
+| Studio: learn a style from one example | Passed, $0.002 (haiku read 6 frames and wrote an accurate guide). |
+| Studio: 1-video job, POV style, Indonesian topic | Passed, $0.015: Indonesian script, picked `id-ID-ArdiNeural`, 27 s mp4. Fixed: real mode had no runner (now falls back to `run_agent`). |
+
+## What's missing (as of 2026-12-01)
 ### A. Can be built in a cloud session
-1. **Hosting on a VPS (next milestone):** setup guide and scripts for a VPS: service file, Cloudflare
-   Tunnel + Access, `APP_TOKEN`, Claude Code installed and signed in. See the terms note under Decided.
-2. **Room shows the final answer twice:** drop the orchestrator's last message when it repeats the
-   `finished` result (`server/teams.py` `room_items`, and the run thread if it does the same).
-3. **Video rendering for real:** the TikTok team needs Shell on and Remotion in the sandbox to make
-   mp4s; without it the studio shows "script only". Try one render live with low caps.
-4. **Re-render the demo video** (`demo-video/`) with teams, the builder and the studio (ask first).
+1. **Re-render the demo video** (`demo-video/`) with teams, the builder and the studio (ask first).
+2. **Split the studio into its own app** (the user wants this later): move `studio/`, `web/src/pages/Studio.tsx`
+   and a small server out. Nothing in `studio/` imports the orchestrator.
+3. **Background images or clips for studio videos** (now plain colours): e.g. Pexels (free key) as one setting.
 
 ### B. Needs the user's machine or the VPS
+4. **Run the hosting on the VPS** (the user does this in another session): `docs/HOSTING.md`. Pick a
+   supported region (Jakarta or Singapore; not mainland China or Hong Kong).
 5. **Connectors live check (task 1.13):** `claude mcp list` shows `claude.ai ...` connectors; Options
    lists them; a worker uses one; a write asks.
-6. **ElevenLabs voiceovers:** `ELEVENLABS_API_KEY` and uv.
+6. **Studio on the VPS:** a real example upload with faster-whisper (first use downloads the "tiny" model),
+   and a TikTok link (often blocked from servers; upload is the fallback).
 7. **Screen reader pass** (NVDA on Windows) on a live run.
 8. **Phone widgets on real phones** (after hosting).
 
@@ -123,6 +141,8 @@ Small leftover seen: the room shows the final answer twice (the orchestrator's l
 ### Dropped (user, 2026-11-28)
 - Demo-mode builder gap: the user doesn't need demo mode. It stays only for tests and offline checks.
 - TikTok token refresh (9.2b) and TikTok posting: no token; the user posts by hand from the studio.
+- ElevenLabs (2026-12-01): the user doesn't want to pay; the free `video` tool replaces it (entry kept, optional).
+- Room shows the final answer twice (A2): fixed 2026-12-01.
 
 ### Later (not committed)
 Docker sandbox per agent, OpenRouter models (own API key), repo diff view.
@@ -157,6 +177,12 @@ Docker sandbox per agent, OpenRouter models (own API key), repo diff view.
 - Agents can be any role.
 - Borrowed from Lauren Tan: orchestrator playbooks, and pstack for development.
 
+- Decided 2026-12-01: VPS is **Tencent Cloud, Ubuntu 24.04, 2 GB RAM**, plan login. Voice is **free Edge
+  TTS**, picked **per script**. The studio is **its own section now and its own app later** (finish
+  ChaCha first). Examples come by **upload and TikTok link**; transcripts with **local faster-whisper**.
+  Terms recheck (2026-12-01): Anthropic's "Use the Claude Agent SDK with your Claude plan" covers your
+  own use; products for others still need an API key.
+
 ## Gotchas
 - **The user is on Windows** (PowerShell). `py` is not installed there; use `python`. The app has
   run on Windows once (first live run, fine). Watch for path and sandbox issues in new features.
@@ -181,22 +207,17 @@ Docker sandbox per agent, OpenRouter models (own API key), repo diff view.
 ## Handover prompt (paste into a new session)
 ```
 You're continuing ChaCha PA in ravinfredico/agent-orchestra. Work on branch feat/chacha-pa
-(main only has v1; everything from M7 on is on feat/chacha-pa). First fetch the branch, then read
-docs/HANDOVER.md, then AGENTS.md, then PRD section 13.
+(main only has v1). First fetch the branch, then read docs/HANDOVER.md, then AGENTS.md.
 
-State: M1 to M10 done and tested offline (148 pytest, 46 Vitest): engine, server, web app, teams,
-the M9 team builder and the M10 video studio (the TikTok team saves videos with captions; I post by
-hand), plus the M6 replay page and claude.ai connectors as team tools (scoped per agent, writes need
-approval). Decided: VPS hosting, teams on my plan login, markets given in the prompt. Live checks passed on 2026-11-28 (Cheap run, team proposal, team run with steering); connectors still untried live.
-The app never touches logins: it runs my installed Claude Code (plan for personal use, API key for
-sharing). I'm on Windows (use `python`, not `py`), and my Claude usage burns fast, so keep this
-session lean and prefer cheap models.
+State: M1 to M11 done (192 pytest, 51 Vitest, a11y clean): engine, server, web app, teams, team
+builder, per-team studio, and the M11 Studio (/studio: topic + style -> scripts with one Claude call,
+free Edge voice per script, ffmpeg render; styles learned from example videos; schedule). VPS hosting
+scripts and docs/HOSTING.md are built but not yet run on my Tencent Cloud VPS (Ubuntu 24.04, 2 GB).
+Plan login. I'm on Windows (use `python`), and my usage burns fast: keep it lean, cheap models.
 
-Task: start the VPS hosting milestone (HANDOVER "What's missing" A1): first ask me which VPS
-provider and OS, and remind me of the plan-login terms note. Then fix A2 (room shows the final answer
-twice). Live runs work from the cloud session: keep caps low.
+Task: <what's next, e.g. run the VPS setup with me, or the connectors live check>.
 
-Follow AGENTS.md: tests for new logic, run pytest before every commit, update the docs, and list
-doc changes at the end. Ask me (with options) before anything only I can decide. Push to
-feat/chacha-pa; don't merge to main or open a PR unless I ask.
+Follow AGENTS.md: tests for new logic, pytest before every commit, update the docs, list doc changes
+at the end. Ask me (with options) before anything only I can decide. Push to feat/chacha-pa; don't
+merge to main or open a PR unless I ask.
 ```
