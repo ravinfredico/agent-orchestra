@@ -32,7 +32,7 @@ Docs:
 | `orchestra/tools.py` | `OrchestraTools`: create_agent, assign_task (inner loop), assign_tasks (parallel batch), view_board, finish, as in-process MCP server `orchestra` |
 | `orchestra/connectors.py` | your claude.ai connectors: discovery (`claude mcp list`), catalog entries, read patterns |
 | `orchestra/checks.py` | cheap checks run before the model checker (files, words, commands when shell is on) |
-| `studio/` | M11 studio, standalone (no orchestrator imports): `media.py` free voice + ffmpeg, `styles.py`, `pipeline.py` (one job), `store.py` (`studio-data/`) |
+| `studio/` | M11 studio, standalone (no orchestrator imports): `media.py` free voice + ffmpeg, `audio.py` Kokoro narration, music, effects, mix, `styles.py`, `pipeline.py` (one job), `store.py` (`studio-data/`) |
 | `deploy/` | VPS setup script, systemd service, update script, tunnel config; guide in `docs/HOSTING.md` |
 | `mcp_servers/` | MCP servers that ship with the app: `tiktok.py` (stats, drafts, posts), `video.py` (free voice and render, over `studio/media.py`). Catalog entries start them with `${PYTHON}` and `${ORCHESTRA_ROOT}` |
 | `orchestra/approvals.py` | `ApprovalBroker` + `can_use_tool` callback for outward tools |
@@ -121,6 +121,7 @@ These files are meant to get better over time.
 ## Status
 - Branch `feat/chacha-pa`. M1 to M11 done. M11 Studio (`/studio`) checked live 2026-12-01; free `video` tool (Edge TTS + ffmpeg) replaces ElevenLabs.
 - VPS hosting built (`deploy/`, `docs/HOSTING.md`; Tencent Cloud, Ubuntu 24.04, 2 GB), not yet run on the VPS.
+- M12 in progress: animated story Shorts (`cartoon-short` playbook, `ask_user` stops, media in the thread, Kokoro + music + effects in `studio/audio.py`). Next: stop cleanly on the plan limit (HANDOVER "Next session").
 - Orchestrator playbooks added (pstack-style). pstack is enabled for development (see CLAUDE.md).
 - M7 (parallel and cheaper) done offline: model tier per task with one step-up, cheap checks,
   Cheap preset, `assign_tasks` with dependencies, usage by agent and model.
@@ -159,4 +160,5 @@ These files are meant to get better over time.
 - ffmpeg `force_style` uses old SSA alignment numbers: 10 is middle centre, 5 is top left.
 - edge-tts reads certifi at import; behind the cloud proxy set `SSL_CERT_FILE=/root/.ccr/ca-bundle.crt`.
 - A `<video controls>` needs `:focus-within` for its focus ring (focus lands in its shadow controls).
+- Answer a run's approval or ask-you stop only with the user's explicit OK for that stop.
 - Run `npm run a11y` after UI changes. Wait for enter animations before axe, or it measures half-faded colors.

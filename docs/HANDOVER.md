@@ -1,6 +1,6 @@
 # Handover: ChaCha PA
 
-Last updated: 2026-12-01 (M11 studio, hosting, free voice). Read this first in a new session, then `AGENTS.md`.
+Last updated: 2026-12-01, evening (M12 cartoon pipeline pieces, live team runs, engine fixes). Read this first in a new session, then `AGENTS.md`.
 
 ## Where things are
 | What | Where |
@@ -76,10 +76,23 @@ Last updated: 2026-12-01 (M11 studio, hosting, free voice). Read this first in a
   package `studio/` (no orchestrator imports) so it can become its own app later. Data in `studio-data/`.
 - **VPS hosting (2026-12-01, built, not yet run on the VPS):** `deploy/setup-ubuntu.sh`, `deploy/chacha-pa.service`,
   `deploy/update.sh`, Cloudflare Tunnel or Caddy, guide in `docs/HOSTING.md` (Tencent Cloud, Ubuntu 24.04, 2 GB).
+- **M12 cartoon story videos (2026-12-01, in progress):** the user's target is TikTok-style animated story
+  Shorts: flat 2D characters in 3D sets built in code (Remotion + Three.js), hook first, scene-by-scene camera.
+  Built and tested offline:
+  - `ask_user`: an orchestrator tool that stops for your OK with files (pick an idea, approve characters).
+    One stop at a time; goes with the recommendation after 115 min or when nobody watches. Shows as an
+    "orchestrator asks you" card with thumbnails and Go / Not yet; your typed message rides along.
+  - Images and videos workers write show as thumbnails in the live thread; the file viewer shows them;
+    media streams at any size. Canvas sheet `M12-Media-Approvals`.
+  - Free sound (`studio/audio.py`, in the `video` tool): Kokoro narration on the CPU (natural, English only,
+    model in `~/.cache/chacha/kokoro`, setup script downloads it), music beds and sound effects composed in
+    code, an ffmpeg mix that ducks music under the voice. Edge voices stay as the fallback (and for Indonesian).
+  - `cartoon-short` playbook: ideas + hooks (ask you) → scene-by-scene script → characters and sets (ask you)
+    → voice, music, effects → camera and render, with character design rules and pitfalls.
+  - Prototypes (not committed, scratch only): a Remotion puppet test and a Three.js street test.
 - **M6 replay page:** `web/src/replay/`, built with `npm run build:replay`, published by
   `.github/workflows/replay-pages.yml` once Pages is turned on (Settings → Pages → Source: GitHub Actions).
-- **Tests:** 192 pytest (`python -m pytest tests -q`), 51 Vitest (`cd web && npm test`), type-checked
-  (`npx tsc -b`), and an axe + keyboard audit (`cd web && npm run a11y`).
+- **Tests:** 209 pytest, 54 Vitest, type-checked, a11y audit clean (run `npm run a11y` again after the M12 UI).
 
 ## How to run
 ```bash
@@ -119,6 +132,35 @@ Small leftover seen: the room shows the final answer twice (the orchestrator's l
 | Real team run: analyse a 6-min TikTok tutorial and plan how ChaCha would copy it | First try gave up after 100 s: `assign_task` ran past the CLI's tool time limit and the engine nudged out while the worker was busy. Fixed (`MCP_TOOL_TIMEOUT` 2 h, wait for busy workers) and passed on the rerun: 2 agents, the checker caught a wrong scene-cut count, $0.62, 5 min. Also found Shell ran unsandboxed (no bubblewrap/socat); the setup script now installs them. |
 | Real team run: make one 3D cartoon Short (Remotion + Three.js), agents design their own cast and sets | Passed, $0.50, 32 min: "The Dancing Plague of 1518", 47 s, 9 shots, free voice. Found: a CLI message over the SDK's 1 MB buffer crashed a worker (fixed: 32 MB buffer); a worker's `pgrep -f` wait loop matched itself and hung until stopped by hand (playbook pitfall added). The orchestrator replaced failed tasks and finished. |
 | Studio: 1-video job, POV style, Indonesian topic | Passed, $0.015: Indonesian script, picked `id-ID-ArdiNeural`, 27 s mp4. Fixed: real mode had no runner (now falls back to `run_agent`). |
+
+## Live team runs (2026-12-01, cloud session)
+| Run | Result |
+|---|---|
+| Make a 3D cartoon Short, agents design everything ("Dancing Plague of 1518") | Finished, $0.50, 32 min, 47 s video. The user's verdict: sound bad, characters weak, no hook, story dull, script too thin. That feedback became M12 (stages, stops, Kokoro, playbook). |
+| Same with the `cartoon-short` playbook and the user's own idea | Story stop worked (the user's idea replaced the 8 suggestions). Script and cast passed (saved in `docs/examples/doubling-money/`). Then the **Claude plan session limit** hit during the character stage; the run ended "gave up". $0.69. |
+
+## Next session: start here
+1. **Engine: detect the plan limit.** When the orchestrator or a worker answers "You've hit your session limit · resets
+   <time>", stop the run as `run_failed` kind `limit` with the reset time (and offer Continue), instead of nudging
+   4 times and ending "gave up". Workers too: an attempt that hits the limit is not a real failure.
+2. **Tighten `ask_user`:** the orchestrator once asked "reply ok to continue waiting". Its description and the
+   prompt should say: only the stops the playbook names, never to report progress.
+3. **Resume the doubling-money video** from `docs/examples/doubling-money/` (script.md, cast.md): characters and
+   sets → stop → sound → render. Copy them into a fresh project folder (see "How the live runs were set up").
+4. **Stuck-worker watchdog:** flag or stop a worker silent for N minutes (a `pgrep -f` loop once hung a run).
+5. Run `npm run a11y` for the M12 UI and update DESIGN.md (T6 media, ask card) and ARCHITECTURE.md
+   (`approval_requested` gains `question`, `files`, `recommendation`; `ask_user` tool).
+6. Hosting on the VPS, then watch runs from the phone (a Cloudflare quick tunnel can't connect from cloud sessions).
+
+## How the live runs were set up (cloud session)
+- `pip install -r requirements.txt -r requirements-studio.txt`, `apt-get install -y bubblewrap socat` (sandbox),
+  Kokoro files into `~/.cache/chacha/kokoro` (URLs in `studio/audio.py`).
+- A project folder under `REPOS_ROOT` with `ref/` (notes + frames) and `template/` (Remotion 4.0.547,
+  @remotion/three, three 0.178, @react-three/fiber 9, React 19, `node_modules` installed, git-ignored). Render
+  with `--gl=swangle` and the headless shell in `/opt/pw-browsers/`.
+- `APP_TOKEN=... REPOS_ROOT=... SSL_CERT_FILE=/root/.ccr/ca-bundle.crt python -m server --port 8001 --runs-dir <scratch>`,
+  then `POST /api/runs` with `playbook: cartoon-short`, `allow_bash: true`, `catalog: ["video"]`, `repo: <folder>`,
+  Cheap tiers, `max_cost` 3. Answer stops with `POST /api/runs/<id>/approvals/<ap>` only with the user's OK.
 
 ## What's missing (as of 2026-12-01)
 ### A. Can be built in a cloud session
@@ -209,15 +251,18 @@ Docker sandbox per agent, OpenRouter models (own API key), repo diff view.
 ## Handover prompt (paste into a new session)
 ```
 You're continuing ChaCha PA in ravinfredico/agent-orchestra. Work on branch feat/chacha-pa
-(main only has v1). First fetch the branch, then read docs/HANDOVER.md, then AGENTS.md.
+(main only has v1). First fetch the branch, then read docs/HANDOVER.md (start at "Next session:
+start here"), then AGENTS.md.
 
-State: M1 to M11 done (192 pytest, 51 Vitest, a11y clean): engine, server, web app, teams, team
-builder, per-team studio, and the M11 Studio (/studio: topic + style -> scripts with one Claude call,
-free Edge voice per script, ffmpeg render; styles learned from example videos; schedule). VPS hosting
-scripts and docs/HOSTING.md are built but not yet run on my Tencent Cloud VPS (Ubuntu 24.04, 2 GB).
-Plan login. I'm on Windows (use `python`), and my usage burns fast: keep it lean, cheap models.
+State: M1 to M11 done; M12 (animated story Shorts: 2D characters in 3D sets, Remotion + Three.js) is in
+progress: ask_user stops, media in the live thread, free Kokoro narration + music + effects, and the
+cartoon-short playbook are built and tested (209 pytest, 54 Vitest). A live run with my idea ("what if
+your money doubled every day, starting at Rp1.000, what food can you buy") got through story and script
+(docs/examples/doubling-money/) and then hit my Claude plan's session limit.
 
-Task: <what's next, e.g. run the VPS setup with me, or the connectors live check>.
+Task: 1) make the engine stop cleanly on the plan limit (run_failed kind limit, reset time, Continue);
+2) tighten ask_user; 3) resume the doubling-money video from the saved script and cast, asking me at
+the character stop; 4) a stuck-worker watchdog. I'm on Windows, my usage burns fast: keep it lean.
 
 Follow AGENTS.md: tests for new logic, pytest before every commit, update the docs, list doc changes
 at the end. Ask me (with options) before anything only I can decide. Push to feat/chacha-pa; don't
